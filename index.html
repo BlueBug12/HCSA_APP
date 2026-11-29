@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<base target="_blank">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>TNR 貓隻資料</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --card: #ffffff; --ink: #24211c; --muted: #7a746a; --line: #e4dfd5;
+    --accent: #b4572b; --accent-ink: #ffffff; --soft: #f1e6dc; --danger: #a8322a;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font: 15px/1.5 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 8px 14px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button:disabled { opacity: .5; cursor: default; }
+  input, select, textarea {
+    width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; background: #fff;
+  }
+  input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .hidden { display: none !important; }
+
+  /* Login */
+  #login { max-width: 380px; margin: 12vh auto 0; padding: 0 20px; }
+  #login h1 { font-size: 22px; margin: 0 0 6px; }
+  #login p { color: var(--muted); margin: 0 0 18px; }
+  #login label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 4px; }
+  #login .row { display: flex; gap: 8px; margin-top: 14px; }
+  #login .row button { flex: 1; }
+  .msg { min-height: 22px; margin-top: 12px; font-size: 14px; color: var(--muted); }
+  .msg.err { color: var(--danger); }
+
+  /* Main screen */
+  header {
+    position: sticky; top: 0; z-index: 5; background: var(--bg);
+    border-bottom: 1px solid var(--line); padding: 10px 14px 8px;
+  }
+  .top { display: flex; align-items: center; gap: 10px; }
+  .tabs { display: flex; gap: 4px; flex: 1; overflow-x: auto; }
+  .tabs button { border: 0; background: transparent; padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
+  .tabs button.on { background: var(--ink); color: #fff; }
+  .who { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .who button { padding: 4px 10px; font-size: 13px; margin-left: 6px; }
+  .filters { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
+  .filters .sel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  @media (min-width: 720px) { .filters { grid-template-columns: 1.4fr 1fr; } }
+  .count { font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+  main { padding: 12px 14px 60px; max-width: 1280px; margin: 0 auto; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+  .cat {
+    display: flex; gap: 12px; background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 10px; text-align: left; width: 100%;
+  }
+  .cat:hover { border-color: var(--accent); }
+  .thumb {
+    flex: 0 0 84px; height: 84px; border-radius: 8px; background: var(--soft);
+    overflow: hidden; display: grid; place-items: center; color: var(--muted); font-size: 12px;
+  }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .info { min-width: 0; flex: 1; }
+  .no { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tag { display: inline-block; background: var(--soft); border-radius: 999px; padding: 0 8px; font-size: 12px; margin-left: 6px; }
+  .line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .more { display: block; margin: 16px auto 0; }
+  .empty { text-align: center; color: var(--muted); padding: 60px 0; }
+
+  /* Detail window */
+  dialog {
+    border: 0; padding: 0; border-radius: var(--radius); width: min(880px, 100vw);
+    max-height: 100vh; max-height: 100dvh; background: var(--card); color: var(--ink);
+  }
+  dialog::backdrop { background: rgba(30, 25, 20, .55); }
+  @media (max-width: 720px) { dialog { width: 100vw; height: 100dvh; max-width: none; border-radius: 0; margin: 0; } }
+  .dhead {
+    position: sticky; top: 0; background: var(--card); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 8px; padding: 10px 14px; z-index: 2;
+  }
+  .dhead h2 { font-size: 17px; margin: 0; flex: 1; }
+  .dbody { padding: 14px; }
+  .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+  .photo figure { margin: 0; }
+  .photo .box {
+    aspect-ratio: 1; background: var(--soft); border-radius: 8px; overflow: hidden;
+    display: grid; place-items: center; color: var(--muted); font-size: 12px; text-align: center; padding: 0;
+    width: 100%; border: 0;
+  }
+  .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; text-align: center; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 16px; }
+  .f label { display: block; font-size: 12px; color: var(--muted); }
+  .f .v { min-height: 22px; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .f .v.none { color: #c2bcb0; }
+  .f.wide { grid-column: 1 / -1; }
+  #map { margin-bottom: 16px; }
+  #map iframe { display: block; width: 100%; height: 230px; border: 0; border-radius: 8px; background: var(--soft); }
+  #map .cap { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  #map a { color: var(--accent); }
+  input[type=checkbox] { width: auto; padding: 0; margin: 0 6px 0 0; accent-color: var(--accent); }
+  #mapView { display: grid; gap: 10px; }
+  #bigmap { position: relative; z-index: 0; height: 62vh; height: 62dvh; min-height: 340px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--soft); }
+  #mfWrap { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; align-self: start; }
+  #mfWrap > summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+  @media (min-width: 720px) {
+    #mapView { grid-template-columns: 250px 1fr; }
+    #bigmap { height: calc(100vh - 215px); height: calc(100dvh - 215px); }
+    #mfWrap { max-height: calc(100dvh - 215px); overflow: auto; }
+  }
+  .mfbar { display: flex; gap: 6px; margin: 8px 0; }
+  .mfbar button { flex: 1; padding: 5px 8px; font-size: 13px; }
+  .mg { border-top: 1px solid var(--line); padding: 6px 0; }
+  .mg summary { cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
+  .mg .badge { font-size: 12px; color: var(--muted); }
+  .mg .opts { display: grid; gap: 2px; padding: 6px 0 2px; max-height: 210px; overflow: auto; }
+  .mg label { display: flex; align-items: center; padding: 3px 0; }
+  .pin { border-radius: 50%; background: var(--accent); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.45);
+         color: #fff; font: 700 12px/1 system-ui, sans-serif; display: grid; place-items: center; box-sizing: border-box; }
+  .pop { font: 14px/1.45 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  .pop b { display: block; margin-bottom: 6px; }
+  .pop .list { display: grid; gap: 4px; max-height: 220px; overflow: auto; }
+  .pop button { text-align: left; padding: 5px 8px; font-size: 13px; }
+  .sec { margin-bottom: 18px; }
+  .sec h3 { font-size: 14px; margin: 0 0 8px; }
+  .sec > summary { cursor: pointer; font-weight: 700; font-size: 14px; margin-bottom: 10px; }
+  .arow { display: flex; gap: 6px; margin-bottom: 8px; }
+  .arow input { flex: 1; min-width: 0; }
+  .arow button { white-space: nowrap; padding: 8px 10px; }
+  #pickmap { position: relative; z-index: 0; height: 280px; border-radius: 8px; border: 1px solid var(--line); background: var(--soft); }
+  .pick { width: 26px; height: 26px; border-radius: 50% 50% 50% 0; background: #d0342c; border: 2px solid #fff;
+          transform: rotate(-45deg); box-shadow: 0 1px 4px rgba(0,0,0,.5); box-sizing: border-box; }
+  .f.req label::after { content: " ＊"; color: var(--danger); }
+  .pbox { position: relative; }
+  .pbox input[type=file] { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; padding: 0; }
+  .pbox .rm { position: absolute; top: 4px; right: 4px; padding: 0 7px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; border: 0; }
+  #zoom { position: fixed; inset: 0; background: rgba(0, 0, 0, .9); z-index: 50; display: grid; place-items: center; }
+  #zoom img { max-width: 100vw; max-height: 100dvh; object-fit: contain; }
+  #toast {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60;
+    background: var(--ink); color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 14px; max-width: 90vw;
+  }
+</style>
+</head>
+<body>
+
+<section id="login" class="hidden">
+  <h1>TNR 貓隻資料</h1>
+  <p>請用已登記的 Email 登入。</p>
+  <div id="step1">
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="name@gmail.com">
+    <div class="row"><button class="primary" id="sendBtn">寄送驗證碼</button></div>
+  </div>
+  <div id="step2" class="hidden">
+    <label for="code">信箱收到的 6 位數驗證碼</label>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+    <div class="row">
+      <button id="backBtn">換一個信箱</button>
+      <button class="primary" id="verifyBtn">登入</button>
+    </div>
+  </div>
+  <div class="msg" id="loginMsg" role="status"></div>
+</section>
+
+<section id="app" class="hidden">
+  <header>
+    <div class="top">
+      <div class="tabs" id="tabs"></div>
+      <button id="addBtn" class="primary hidden">＋ 新增</button>
+      <div class="who"><span id="whoName"></span><button id="logoutBtn">登出</button></div>
+    </div>
+    <div class="filters">
+      <input id="q" type="search" placeholder="搜尋貓號、晶片、地址、花色、志工…（空白分隔多個關鍵字）">
+      <div class="sel" id="sel"></div>
+    </div>
+    <div class="count" id="count"></div>
+  </header>
+  <main>
+    <div class="grid" id="grid"></div>
+    <button class="more hidden" id="moreBtn">載入更多</button>
+    <div id="mapView" class="hidden">
+      <details id="mfWrap"><summary>篩選條件（每組不勾＝全部顯示）</summary><div id="mf"></div></details>
+      <div id="bigmap"></div>
+    </div>
+  </main>
+</section>
+
+<div class="empty" id="loading">載入中…</div>
+
+<dialog id="dlg">
+  <div class="dhead">
+    <h2 id="dTitle"></h2>
+    <button id="editBtn" class="hidden">編輯</button>
+    <button id="cancelBtn" class="hidden">取消</button>
+    <button id="saveBtn" class="primary hidden">儲存</button>
+    <button id="closeBtn" aria-label="關閉">✕</button>
+  </div>
+  <div class="dbody">
+    <div class="photos" id="photos"></div>
+    <div id="map" class="hidden"></div>
+    <div class="fields" id="fields"></div>
+  </div>
+</dialog>
+<dialog id="addDlg">
+  <div class="dhead">
+    <h2>新增貓</h2>
+    <button id="aCancel">取消</button>
+    <button id="aSubmit" class="primary">送出</button>
+  </div>
+  <div class="dbody">
+    <div class="sec">
+      <div class="f"><label for="aSheet">資料分頁（釘選位置後會自動判斷，可自行更改）</label><select id="aSheet"></select></div>
+    </div>
+    <div class="sec">
+      <h3>位置</h3>
+      <div class="arow">
+        <input id="aSearch" type="search" placeholder="輸入地址或地標搜尋">
+        <button id="aSearchBtn">搜尋</button>
+        <button id="aGpsBtn">目前位置</button>
+      </div>
+      <div id="pickmap"></div>
+      <div class="msg" id="aStatus" role="status">在地圖上點一下放置圖釘，可拖曳微調；也可以直接在下面手動輸入。</div>
+      <div class="fields" id="aLoc"></div>
+    </div>
+    <div class="sec"><h3>必填</h3><div class="fields" id="aReq"></div></div>
+    <div class="sec"><h3>照片（選填）</h3><div class="photos" id="aPhotos"></div></div>
+    <details class="sec" id="aMore"><summary>其他欄位（選填）</summary><div class="fields" id="aOther"></div></details>
+  </div>
+</dialog>
+<div id="zoom" class="hidden"><img alt="放大照片"></div>
+<div id="toast" class="hidden" role="status"></div>
+
+<script>
+(function () {
+  'use strict';
+  var PAGE = 24, FILTER_COLS = ['月份', '鄉鎮市區', '性別'], TOKEN_KEY = 'tnr_token';
+  // Apps Script web app /exec URL (used to read and write data when the page is hosted on another site)
+  var API_URL = 'https://script.google.com/macros/s/AKfycbyt71hX3-8VKhDsg4xey4jSv6qkn-YrxbDmUsDknaYTHEOkHra0ZNqtRNMMD8eM185pgA/exec';
+  var LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/';   // Map component (OpenStreetMap tiles)
+  // Checked filters on the map tab: has splits records by whether the selected field is filled
+  var MAP_GROUPS = [
+    { key: '@sheet', label: '資料分頁' }, { key: '月份' }, { key: '性別' }, { key: '鄉鎮市區' }, { key: '花色' },
+    { key: '追蹤時間', label: '紮後追蹤', has: ['已追蹤', '尚未追蹤'] },
+    { key: '哺乳', has: ['哺乳中', '無'] }, { key: '引產', has: ['有引產', '無'] }
+  ];
+  var REFRESH_MIN = 3;  // Automatically reload the spreadsheet every few minutes
+  var S = { view: 'list', mf: {}, mfOpen: { '@sheet': true, '性別': true, '追蹤時間': true }, map: null, layer: null, fitted: false, pts: [],
+            loadedAt: 0, refreshing: false, gen: 0, token: null, user: null, sheets: [], labels: [], cur: 0, q: '', f: {}, shown: PAGE,
+            thumbs: {}, queue: [], busy: false, open: null, editing: false };
+  var $ = function (id) { return document.getElementById(id); };
+
+  function h(tag, attrs) {
+    var e = document.createElement(tag), k;
+    if (attrs) for (k in attrs) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k.indexOf('on') === 0) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null || c === false) continue;
+      e.appendChild(c.nodeType ? c : document.createTextNode(String(c)));
+    }
+    return e;
+  }
+  function call(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    if (!(window.google && google.script && google.script.run)) {
+      // When the page is hosted outside Apps Script, call directly without Google login credentials to avoid multi-account conflicts
+      return fetch(API_URL, {
+        method: 'POST', credentials: 'omit', redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ fn: fn, args: args })
+      }).then(function (r) {
+        if (!r.ok) throw new Error('連線失敗（' + r.status + '）');
+        return r.json();
+      }).then(function (j) {
+        if (!j.ok) throw new Error(j.error);
+        return j.result;
+      });
+    }
+    return new Promise(function (res, rej) {
+      var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej);
+      r[fn].apply(r, args);
+    });
+  }
+  function store(v) {
+    try { if (v == null) localStorage.removeItem(TOKEN_KEY); else localStorage.setItem(TOKEN_KEY, v); } catch (e) {}
+  }
+  function stored() { try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; } }
+  var toastTimer;
+  function toast(t) {
+    $('toast').textContent = t; $('toast').classList.remove('hidden');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { $('toast').classList.add('hidden'); }, 3500);
+  }
+  function fail(e) {
+    var m = String((e && e.message) || e);
+    if (m.indexOf('AUTH_REQUIRED') >= 0) { store(null); S.token = null; showLogin('登入已失效，請重新登入'); return; }
+    toast('發生錯誤：' + m);
+  }
+
+  /* ---------- Login ---------- */
+  function showLogin(msg) {
+    if ($('dlg').open) $('dlg').close();
+    if ($('addDlg').open) { A = null; $('addDlg').close(); }
+    $('app').classList.add('hidden'); $('loading').classList.add('hidden');
+    $('login').classList.remove('hidden');
+    $('step1').classList.remove('hidden'); $('step2').classList.add('hidden');
+    loginMsg(msg || '', false);
+  }
+  function loginMsg(t, err) { $('loginMsg').textContent = t; $('loginMsg').className = 'msg' + (err ? ' err' : ''); }
+
+  $('sendBtn').onclick = function () {
+    var email = $('email').value.trim();
+    if (!email) return loginMsg('請輸入 Email', true);
+    $('sendBtn').disabled = true; loginMsg('寄送中…');
+    call('requestCode', email).then(function (r) {
+      $('sendBtn').disabled = false;
+      loginMsg(r.msg, !r.ok);
+      if (r.ok) { $('step1').classList.add('hidden'); $('step2').classList.remove('hidden'); $('code').value = ''; $('code').focus(); }
+    }).catch(function (e) { $('sendBtn').disabled = false; loginMsg(String(e.message || e), true); });
+  };
+  $('backBtn').onclick = function () { showLogin(''); };
+  $('verifyBtn').onclick = function () {
+    $('verifyBtn').disabled = true; loginMsg('驗證中…');
+    call('verifyCode', $('email').value.trim(), $('code').value.trim()).then(function (r) {
+      $('verifyBtn').disabled = false;
+      if (!r.ok) return loginMsg(r.msg, true);
+      S.token = r.token; store(r.token); load();
+    }).catch(function (e) { $('verifyBtn').disabled = false; loginMsg(String(e.message || e), true); });
+  };
+  $('email').onkeydown = function (e) { if (e.key === 'Enter') $('sendBtn').click(); };
+  $('code').onkeydown = function (e) { if (e.key === 'Enter') $('verifyBtn').click(); };
+  $('logoutBtn').onclick = function () {
+    var t = S.token; S.token = null; store(null);
+    if (t) call('logout', t).catch(function () {});
+    showLogin('已登出');
+  };
+
+  /* ---------- Data ---------- */
+  function load() {
+    $('login').classList.add('hidden'); $('app').classList.add('hidden'); $('loading').classList.remove('hidden');
+    call('getData', S.token).then(function (d) {
+      prep(d);
+      S.cur = 0; S.f = {}; S.q = ''; $('q').value = '';
+      $('loading').classList.add('hidden'); $('app').classList.remove('hidden');
+      renderTabs(); showView();
+    }).catch(fail);
+  }
+  function prep(d) {
+    S.user = d.user; S.sheets = d.sheets; S.labels = d.photoLabels; S.loadedAt = Date.now();
+    S.sheets.forEach(function (s) {
+      s.pos = {}; s.cols.forEach(function (c, n) { s.pos[c.name] = n; });
+      s.idx = s.rows.map(indexOf);
+    });
+    $('addBtn').classList.toggle('hidden', !S.user.canEdit);
+    $('whoName').textContent = (S.user.name || S.user.email) + (S.user.canEdit ? '' : '（僅瀏覽）');
+  }
+
+  /* Auto-refresh: reload the spreadsheet every REFRESH_MIN minutes; skip while editing or when the page is in the background, preserving the current tab, search, and filters */
+  function refresh() {
+    if (!S.token || S.refreshing || S.editing || document.hidden || $('app').classList.contains('hidden')) return;
+    S.refreshing = true;
+    var gen = S.gen;
+    call('getData', S.token).then(function (d) {
+      S.refreshing = false;
+      if (S.editing || gen !== S.gen) return;            // Editing started or a save just completed: discard this result and try again next cycle
+      var curName = sheet() ? sheet().name : '', open = S.open;
+      prep(d);
+      S.cur = 0;
+      S.sheets.forEach(function (s, n) { if (s.name === curName) S.cur = n; });
+      if (open) {
+        var k = key(open.s, open.row), ns = null, nr = null;
+        S.sheets.forEach(function (s) { if (s.name === open.s.name) ns = s; });
+        if (ns && k) ns.rows.forEach(function (r) { if (!nr && key(ns, r) === k) nr = r; });
+        if (nr) {
+          var changed = nr.join('\u0001') !== open.row.join('\u0001');
+          S.open = { s: ns, row: nr };
+          if (changed) { renderDetail(); toast('這筆資料剛被更新'); }
+        } else { $('dlg').close(); toast('這筆資料已不在試算表中'); }
+      }
+      renderTabs(); showView();
+    }).catch(function (e) {
+      S.refreshing = false;
+      if (String((e && e.message) || e).indexOf('AUTH_REQUIRED') >= 0) fail(e);   // Retry other errors, such as connection failures, during the next cycle
+    });
+  }
+  setInterval(refresh, REFRESH_MIN * 60000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && Date.now() - S.loadedAt > REFRESH_MIN * 60000) refresh();
+  });
+  function indexOf(row) { return row.slice(2).join('\u0001').toLowerCase(); }
+  function sheet() { return S.sheets[S.cur]; }
+  function val(s, row, name) { var p = s.pos[name]; return p == null ? '' : row[p + 2]; }
+  function key(s, row) { return row[s.keyIdx + 2]; }
+
+  function renderTabs() {
+    var t = $('tabs'); t.textContent = '';
+    S.sheets.forEach(function (s, n) {
+      t.appendChild(h('button', { class: S.view === 'list' && n === S.cur ? 'on' : '', onclick: function () {
+        S.view = 'list'; S.cur = n; S.f = {}; S.shown = PAGE; renderTabs(); showView();
+      } }, s.name + ' ' + s.rows.length));
+    });
+    t.appendChild(h('button', { class: S.view === 'map' ? 'on' : '', onclick: function () {
+      S.view = 'map'; renderTabs(); showView();
+    } }, '地圖'));
+  }
+  function showView() {
+    var map = S.view === 'map';
+    $('sel').classList.toggle('hidden', map); $('grid').classList.toggle('hidden', map);
+    $('mapView').classList.toggle('hidden', !map);
+    if (map) { $('moreBtn').classList.add('hidden'); renderMapView(); }
+    else { renderFilters(); renderList(); }
+  }
+  function redraw() { if (S.view === 'map') drawMarkers(); else renderList(); }
+  function sortVals(out) {
+    var numeric = out.every(function (v) { return !isNaN(v); });
+    return out.sort(function (a, b) { return numeric ? a - b : a.localeCompare(b, 'zh-Hant'); });
+  }
+  function distinct(s, name) {
+    var p = s.pos[name], seen = {}, out = [];
+    if (p == null) return out;
+    s.rows.forEach(function (r) { var v = r[p + 2]; if (v !== '' && !seen[v]) { seen[v] = 1; out.push(v); } });
+    return sortVals(out);
+  }
+  function renderFilters() {
+    var box = $('sel'), s = sheet(); box.textContent = '';
+    FILTER_COLS.forEach(function (name) {
+      if (s.pos[name] == null) return;
+      var sel = h('select', { 'aria-label': name, onchange: function () { S.f[name] = sel.value; S.shown = PAGE; renderList(); } },
+        h('option', { value: '' }, name + '：全部'));
+      distinct(s, name).forEach(function (v) { sel.appendChild(h('option', { value: v }, v)); });
+      sel.value = S.f[name] || '';
+      if (sel.value !== (S.f[name] || '')) { sel.value = ''; S.f[name] = ''; }   // The selected option no longer exists
+      box.appendChild(sel);
+    });
+  }
+  function filtered() {
+    var s = sheet(), terms = S.q.toLowerCase().split(/\s+/).filter(Boolean), out = [];
+    for (var i = s.rows.length - 1; i >= 0; i--) {
+      var r = s.rows[i], ok = true;
+      for (var n = 0; n < FILTER_COLS.length && ok; n++) {
+        var want = S.f[FILTER_COLS[n]];
+        if (want && val(s, r, FILTER_COLS[n]) !== want) ok = false;
+      }
+      for (var t = 0; t < terms.length && ok; t++) if (s.idx[i].indexOf(terms[t]) < 0) ok = false;
+      if (ok) out.push(r);
+    }
+    return out;
+  }
+  function firstPhoto(mask) { for (var k = 0; k < 3; k++) if (mask & (1 << k)) return k; return -1; }
+  function tkey(s, cat, k) { return s.name + '|' + cat + '|' + k; }
+
+  function renderList() {
+    var s = sheet(), rows = filtered(), grid = $('grid');
+    grid.textContent = '';
+    var t = new Date(S.loadedAt);
+    $('count').textContent = '共 ' + rows.length + ' 筆' + (rows.length ? '，新的在前' : '') +
+      '　·　資料更新於 ' + ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
+    if (!rows.length) grid.appendChild(h('div', { class: 'empty' }, '沒有符合的資料'));
+    rows.slice(0, S.shown).forEach(function (r) {
+      var cat = key(s, r), k = firstPhoto(r[1]), th = h('div', { class: 'thumb' });
+      if (k < 0) th.textContent = '無照片';
+      else {
+        var id = tkey(s, cat, k);
+        th.setAttribute('data-t', id);
+        if (S.thumbs[id]) th.appendChild(h('img', { src: S.thumbs[id], alt: '', loading: 'lazy' }));
+        else if (cat && S.thumbs[id] !== '') S.queue.push({ sheet: s.name, cat: cat, k: k, id: id });
+      }
+      var place = [val(s, r, '鄉鎮市區'), val(s, r, '村里'), val(s, r, '地址')].filter(Boolean).join(' ');
+      var dates = [['抓', 'get日'], ['紮', '紮日'], ['放', 'R日']].map(function (p) {
+        var v = val(s, r, p[1]); return v ? p[0] + ' ' + v : '';
+      }).filter(Boolean).join('　');
+      var sex = val(s, r, '性別');
+      grid.appendChild(h('button', { class: 'cat', onclick: function () { openDetail(s, r); } }, th,
+        h('div', { class: 'info' },
+          h('div', { class: 'line' }, h('span', { class: 'no' }, cat || '（無貓號）'),
+            val(s, r, '花色') ? h('span', { class: 'tag' }, val(s, r, '花色')) : null,
+            sex ? h('span', { class: 'tag' }, sex) : null),
+          h('div', { class: 'line' }, place || '—'),
+          h('div', { class: 'line sub' }, dates || '—'))));
+    });
+    $('moreBtn').classList.toggle('hidden', rows.length <= S.shown);
+    pump();
+  }
+  $('moreBtn').onclick = function () { S.shown += PAGE; renderList(); };
+  var qTimer;
+  $('q').oninput = function () {
+    clearTimeout(qTimer);
+    qTimer = setTimeout(function () { S.q = $('q').value; S.shown = PAGE; redraw(); }, 200);
+  };
+
+  /* Thumbnails: load 12 images per batch to avoid excessive simultaneous resource usage */
+  function pump() {
+    if (S.busy) return;
+    var seen = {}, batch = [], name = null;
+    S.queue = S.queue.filter(function (j) {
+      if (S.thumbs[j.id] != null || seen[j.id]) return false;
+      if (!document.querySelector('[data-t="' + cssEsc(j.id) + '"]')) return false; // No longer on screen
+      if (batch.length < 12 && (name === null || name === j.sheet)) { name = j.sheet; seen[j.id] = 1; batch.push(j); return false; }
+      return true;
+    });
+    if (!batch.length) return;
+    S.busy = true;
+    call('getImages', S.token, name, batch.map(function (j) { return { cat: j.cat, k: j.k }; }), 240).then(function (res) {
+      batch.forEach(function (j, n) {
+        var url = (res[n] && res[n][0]) || '';
+        S.thumbs[j.id] = url;
+        var el = document.querySelector('[data-t="' + cssEsc(j.id) + '"]');
+        if (!el) return;
+        el.textContent = '';
+        if (url) el.appendChild(h('img', { src: url, alt: '' })); else el.textContent = '讀不到';
+      });
+      S.busy = false; pump();
+    }).catch(function (e) { S.busy = false; S.queue = []; fail(e); });
+  }
+  function cssEsc(s) { return String(s).replace(/["\\]/g, '\\$&'); }
+
+  /* ---------- Details / Editing ---------- */
+  function openDetail(s, row) {
+    S.open = { s: s, row: row }; S.editing = false;
+    renderDetail();
+    if (!$('dlg').open) $('dlg').showModal();
+    $('dlg').scrollTop = 0;
+    loadPhotos(s, row);
+  }
+  function renderDetail() {
+    var s = S.open.s, row = S.open.row, box = $('fields');
+    $('dTitle').textContent = '貓號 ' + (key(s, row) || '—');
+    $('editBtn').classList.toggle('hidden', S.editing || !S.user.canEdit || !key(s, row));
+    $('saveBtn').classList.toggle('hidden', !S.editing);
+    $('cancelBtn').classList.toggle('hidden', !S.editing);
+    renderMap(val(s, row, '座標'));
+    box.textContent = '';
+    s.cols.forEach(function (c, n) {
+      var v = row[n + 2], wide = /備註|地址/.test(c.name), body;
+      if (S.editing && n !== s.keyIdx) {
+        var fid = 'f' + n;
+        if (/備註/.test(c.name)) body = h('textarea', { id: fid, rows: 2, 'data-n': n });
+        else {
+          body = h('input', { id: fid, 'data-n': n });
+          var opts = distinct(s, c.name);
+          if (opts.length && opts.length <= 40) {
+            var dl = h('datalist', { id: 'dl' + n });
+            opts.forEach(function (o) { dl.appendChild(h('option', { value: o })); });
+            body.setAttribute('list', 'dl' + n);
+            box.appendChild(dl);
+          }
+        }
+        body.value = v;
+        box.appendChild(h('div', { class: 'f' + (wide ? ' wide' : '') }, h('label', { for: fid }, c.name), body));
+      } else {
+        body = h('div', { class: 'v' + (v === '' ? ' none' : '') }, v === '' ? '—' : v);
+        if (c.name === '座標' && /^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/.test(v)) {
+          body.textContent = '';
+          body.appendChild(h('a', { href: 'https://www.google.com/maps?q=' + encodeURIComponent(v.replace(/\s/g, '')), rel: 'noopener' }, v + '（開地圖）'));
+        }
+        box.appendChild(h('div', { class: 'f' + (wide ? ' wide' : '') }, h('label', null, c.name), body));
+      }
+    });
+  }
+  function parseLL(coord) {
+    var m = /^\s*(-?\d+(?:\.\d+)?)\s*[,，]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(coord || '');
+    return m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180 ? [+m[1], +m[2]] : null;
+  }
+
+  /* ---------- Map tab ---------- */
+  var leafletP = null;
+  function loadLeaflet() {
+    if (leafletP) return leafletP;
+    leafletP = new Promise(function (res, rej) {
+      document.head.appendChild(h('link', { rel: 'stylesheet', href: LEAFLET + 'leaflet.css' }));
+      var sc = h('script', { src: LEAFLET + 'leaflet.js' });
+      sc.onload = function () { res(window.L); };
+      sc.onerror = function () { leafletP = null; rej(new Error('地圖元件載入失敗，請檢查網路後再試')); };
+      document.head.appendChild(sc);
+    });
+    return leafletP;
+  }
+  function groupVal(g, s, r) {
+    if (g.key === '@sheet') return s.name;
+    var v = val(s, r, g.key);
+    return g.has ? g.has[v !== '' ? 0 : 1] : v;
+  }
+  function groupOpts(g) {
+    if (g.key === '@sheet') return S.sheets.map(function (s) { return s.name; });
+    var seen = {}, out = [], any = false;
+    S.sheets.forEach(function (s) {
+      if (s.pos[g.key] == null) return;
+      any = true;
+      if (!g.has) distinct(s, g.key).forEach(function (v) { if (!seen[v]) { seen[v] = 1; out.push(v); } });
+    });
+    return !any ? [] : g.has ? g.has : sortVals(out);
+  }
+  function buildMapFilters() {
+    var box = $('mf'); box.textContent = '';
+    box.appendChild(h('div', { class: 'mfbar' },
+      h('button', { onclick: function () { S.mf = {}; buildMapFilters(); drawMarkers(); } }, '清除篩選'),
+      h('button', { onclick: function () { if (S.map && S.pts.length) S.map.fitBounds(S.pts, { padding: [30, 30], maxZoom: 16 }); } }, '顯示全部範圍')));
+    MAP_GROUPS.forEach(function (g) {
+      var opts = groupOpts(g);
+      if (!opts.length) return;
+      var sel = S.mf[g.key] || (S.mf[g.key] = {});
+      Object.keys(sel).forEach(function (k) { if (opts.indexOf(k) < 0) delete sel[k]; });
+      var badge = h('span', { class: 'badge' });
+      var d = h('details', { class: 'mg' }, h('summary', null, h('span', null, g.label || g.key), badge));
+      d.open = !!S.mfOpen[g.key];
+      d.addEventListener('toggle', function () { S.mfOpen[g.key] = d.open; });
+      var list = h('div', { class: 'opts' });
+      function upd() { var n = Object.keys(sel).length; badge.textContent = n ? '已選 ' + n + ' 項' : '全部'; }
+      opts.forEach(function (o) {
+        var cb = h('input', { type: 'checkbox' });
+        cb.checked = !!sel[o];
+        cb.onchange = function () { if (cb.checked) sel[o] = true; else delete sel[o]; upd(); drawMarkers(); };
+        list.appendChild(h('label', null, cb, o));
+      });
+      upd(); d.appendChild(list); box.appendChild(d);
+    });
+  }
+  function renderMapView() {
+    if (!$('mfWrap').hasAttribute('data-init')) {
+      $('mfWrap').setAttribute('data-init', '1');
+      $('mfWrap').open = window.innerWidth >= 720;
+    }
+    buildMapFilters();
+    $('count').textContent = '地圖載入中…';
+    loadLeaflet().then(function (L) {
+      if (S.view !== 'map') return;
+      if (!S.map) {
+        S.map = L.map('bigmap').setView([24.8, 120.97], 12);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        }).addTo(S.map);
+        S.layer = L.layerGroup().addTo(S.map);
+      }
+      S.map.invalidateSize();
+      drawMarkers();
+    }).catch(fail);
+  }
+  /* Cats at the same coordinates share one marker whose number indicates the cat count; select the marker to list cats at that location, then select one for details */
+  function drawMarkers() {
+    if (!S.map || !window.L) return;
+    var terms = S.q.toLowerCase().split(/\s+/).filter(Boolean);
+    var active = MAP_GROUPS.filter(function (g) { return S.mf[g.key] && Object.keys(S.mf[g.key]).length; });
+    var locs = {}, order = [], shown = 0, nocoord = 0;
+    S.sheets.forEach(function (s) {
+      s.rows.forEach(function (r, i) {
+        for (var a = 0; a < active.length; a++) if (!S.mf[active[a].key][groupVal(active[a], s, r)]) return;
+        for (var t = 0; t < terms.length; t++) if (s.idx[i].indexOf(terms[t]) < 0) return;
+        var ll = parseLL(val(s, r, '座標'));
+        if (!ll) { nocoord++; return; }
+        shown++;
+        var k = ll[0].toFixed(5) + ',' + ll[1].toFixed(5);
+        if (!locs[k]) { locs[k] = { ll: ll, items: [] }; order.push(k); }
+        locs[k].items.push({ s: s, row: r });
+      });
+    });
+    S.layer.clearLayers();
+    S.pts = [];
+    order.forEach(function (k) {
+      var loc = locs[k], n = loc.items.length, size = n > 1 ? Math.min(40, 20 + Math.round(Math.sqrt(n) * 3)) : 16;
+      var m = L.marker(loc.ll, { icon: L.divIcon({
+        className: '', iconSize: [size, size],
+        html: '<div class="pin" style="width:' + size + 'px;height:' + size + 'px">' + (n > 1 ? n : '') + '</div>'
+      }) });
+      m.bindPopup(function () { return popupFor(loc); }, { maxWidth: 280 });
+      S.layer.addLayer(m);
+      S.pts.push(loc.ll);
+    });
+    if (!S.fitted && S.pts.length) { S.map.fitBounds(S.pts, { padding: [30, 30], maxZoom: 16 }); S.fitted = true; }
+    $('count').textContent = '地圖顯示 ' + shown + ' 隻、' + order.length + ' 個地點' +
+      (nocoord ? '　·　另有 ' + nocoord + ' 隻沒有座標' : '');
+  }
+  function popupFor(loc) {
+    var f = loc.items[0];
+    var place = [val(f.s, f.row, '鄉鎮市區'), val(f.s, f.row, '村里'), val(f.s, f.row, '地址')].filter(Boolean).join(' ');
+    var list = h('div', { class: 'list' });
+    loc.items.slice().reverse().forEach(function (it) {
+      var bits = [key(it.s, it.row) || '（無貓號）', val(it.s, it.row, '花色'), val(it.s, it.row, '性別'), val(it.s, it.row, '紮日')];
+      list.appendChild(h('button', { onclick: function () { openDetail(it.s, it.row); } }, bits.filter(Boolean).join(' · ')));
+    });
+    return h('div', { class: 'pop' }, h('b', null, (place || '未填地址') + '（' + loc.items.length + ' 隻）'), list);
+  }
+
+  /* Small map: use the Coordinates field (latitude,longitude) to place a marker in Google Maps; do not redraw if the coordinates are unchanged */
+  function renderMap(coord) {
+    var box = $('map'), p = parseLL(coord), ll = p ? p[0] + ',' + p[1] : '';
+    if (box.getAttribute('data-ll') === ll) return;
+    box.setAttribute('data-ll', ll);
+    box.textContent = '';
+    box.classList.toggle('hidden', !ll);
+    if (!ll) return;
+    var q = encodeURIComponent(ll);
+    box.appendChild(h('iframe', {
+      src: 'https://www.google.com/maps?q=' + q + '&z=16&hl=zh-TW&output=embed',
+      title: '捕捉位置地圖', loading: 'lazy', referrerpolicy: 'no-referrer', allowfullscreen: true
+    }));
+    box.appendChild(h('div', { class: 'cap' }, h('span', null, '捕捉位置（依「座標」欄）'),
+      h('a', { href: 'https://www.google.com/maps?q=' + q, rel: 'noopener' }, '在 Google 地圖開啟')));
+  }
+  function loadPhotos(s, row) {
+    var box = $('photos'), cat = key(s, row), items = [], slots = [];
+    box.textContent = '';
+    S.labels.forEach(function (label, k) {
+      var has = !!(row[1] & (1 << k)) && !!cat;
+      var slot = h('button', { class: 'box', disabled: true }, has ? '載入中…' : '無照片');
+      box.appendChild(h('div', { class: 'photo' }, h('figure', null, slot, h('figcaption', null, label))));
+      if (has) { items.push({ cat: cat, k: k }); slots.push(slot); }
+    });
+    if (!items.length) return;
+    call('getImages', S.token, s.name, items, 1200).then(function (res) {
+      if (!S.open || S.open.row !== row) return;
+      slots.forEach(function (slot, n) {
+        var urls = res[n] || [];
+        slot.textContent = '';
+        if (!urls.length) { slot.textContent = '讀不到照片'; return; }
+        slot.disabled = false;
+        slot.appendChild(h('img', { src: urls[0], alt: '點一下放大' }));
+        slot.onclick = function () { $('zoom').firstElementChild.src = urls[0]; $('zoom').classList.remove('hidden'); };
+      });
+    }).catch(fail);
+  }
+  $('zoom').onclick = function () { $('zoom').classList.add('hidden'); };
+  $('closeBtn').onclick = function () { $('dlg').close(); };
+  $('dlg').addEventListener('close', function () { S.open = null; S.editing = false; $('zoom').classList.add('hidden'); });
+  $('dlg').addEventListener('cancel', function (e) {
+    if (S.editing && !confirm('尚未儲存，確定要關閉嗎？')) e.preventDefault();
+  });
+  $('editBtn').onclick = function () { S.editing = true; renderDetail(); };
+  $('cancelBtn').onclick = function () { S.editing = false; renderDetail(); };
+  $('saveBtn').onclick = function () {
+    var s = S.open.s, row = S.open.row, changes = [];
+    Array.prototype.forEach.call($('fields').querySelectorAll('[data-n]'), function (el) {
+      var n = Number(el.getAttribute('data-n')), nv = el.value.trim();
+      if (nv !== row[n + 2]) changes.push({ c: s.cols[n].i, old: row[n + 2], val: nv });
+    });
+    if (!changes.length) { S.editing = false; renderDetail(); return; }
+    $('saveBtn').disabled = true; $('saveBtn').textContent = '儲存中…';
+    call('saveRow', S.token, s.name, row[0], key(s, row), changes).then(function (r) {
+      $('saveBtn').disabled = false; $('saveBtn').textContent = '儲存';
+      if (!r.ok) return toast(r.msg);
+      S.gen++;
+      var at = s.rows.indexOf(row);
+      if (at >= 0) { s.rows[at] = r.row; s.idx[at] = indexOf(r.row); }
+      S.open.row = r.row; S.editing = false;
+      renderDetail(); showView();
+      toast('已儲存 ' + changes.length + ' 個欄位');
+    }).catch(function (e) { $('saveBtn').disabled = false; $('saveBtn').textContent = '儲存'; fail(e); });
+  };
+
+  /* ---------- Add cat ---------- */
+  var AUTO = ['年份', '月份', '貓號'], LOC = ['座標', '鄉鎮市區', '村里', '地址'], REQ = ['get日', 'get時間', '捕捉者', '花色'];
+  var A = null, P = { map: null, marker: null, seq: 0 };
+  function sheetByName(n) { for (var i = 0; i < S.sheets.length; i++) if (S.sheets[i].name === n) return S.sheets[i]; return null; }
+  function ftype(name) {
+    if (name === 'get時間' || name === 'R時間') return 'time';
+    if (/日$/.test(name)) return 'date';
+    return /備註/.test(name) ? 'area' : 'text';
+  }
+  function pad(n) { return ('0' + n).slice(-2); }
+  function addField(s, name, req) {
+    var t = ftype(name), id = 'a_' + name, el, dl = null;
+    if (t === 'area') el = h('textarea', { id: id, rows: 2 });
+    else {
+      el = h('input', { id: id, type: t === 'text' ? 'text' : t });
+      if (t === 'text' && LOC.indexOf(name) < 0) {
+        var opts = distinct(s, name);
+        if (opts.length && opts.length <= 40) {
+          dl = h('datalist', { id: 'adl_' + name });
+          opts.forEach(function (o) { dl.appendChild(h('option', { value: o })); });
+          el.setAttribute('list', 'adl_' + name);
+        }
+      }
+      if (name === '座標') el.setAttribute('placeholder', '24.8041839,120.9465337');
+    }
+    el.value = A.vals[name] || '';
+    el.oninput = function () { A.vals[name] = el.value; A.dirty = true; };
+    if (name === '座標') el.onchange = function () {
+      var ll = parseLL(el.value);
+      if (ll && P.map) { setPin(ll, false); P.map.setView(ll, Math.max(P.map.getZoom(), 16)); }
+    };
+    var wide = t === 'area' || name === '地址';
+    return h('div', { class: 'f' + (wide ? ' wide' : '') + (req ? ' req' : '') }, h('label', { for: id }, name), el, dl);
+  }
+  function renderAddFields() {
+    var s = sheetByName(A.sheet), names = s.cols.map(function (c) { return c.name; });
+    var fill = function (boxId, list, req) {
+      var box = $(boxId); box.textContent = '';
+      list.forEach(function (n) { if (names.indexOf(n) >= 0) box.appendChild(addField(s, n, req)); });
+    };
+    fill('aLoc', LOC, false);
+    fill('aReq', REQ, true);
+    fill('aOther', names.filter(function (n) { return AUTO.concat(LOC, REQ).indexOf(n) < 0; }), false);
+  }
+  function renderAddPhotos() {
+    var box = $('aPhotos'); box.textContent = '';
+    S.labels.forEach(function (label, k) {
+      var ph = A.photos[k], inner = h('div', { class: 'box pbox' });
+      if (ph) {
+        inner.appendChild(h('img', { src: ph.url, alt: label }));
+        inner.appendChild(h('button', { class: 'rm', 'aria-label': '移除' + label, onclick: function () { A.photos[k] = null; renderAddPhotos(); } }, '✕'));
+      } else {
+        inner.appendChild(document.createTextNode('＋ 拍照或選照片'));
+        var fi = h('input', { type: 'file', accept: 'image/*', 'aria-label': '選擇' + label });
+        fi.onchange = function () { if (fi.files[0]) shrink(fi.files[0], k); };
+        inner.appendChild(fi);
+      }
+      box.appendChild(h('div', { class: 'photo' }, h('figure', null, inner, h('figcaption', null, label))));
+    });
+  }
+  /* On mobile, resize images to a 1600-pixel maximum side before upload to save bandwidth and avoid upload size limits */
+  function shrink(file, k) {
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      var sc = Math.min(1, 1600 / Math.max(img.width, img.height));
+      var cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      var data = cv.toDataURL('image/jpeg', 0.82);
+      URL.revokeObjectURL(url);
+      if (A) { A.photos[k] = { url: data, mime: 'image/jpeg', data: data.split(',')[1] }; A.dirty = true; renderAddPhotos(); }
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); toast('這個檔案無法讀取，請改選 JPG 或 PNG 照片'); };
+    img.src = url;
+  }
+  function aStatus(t, err) { $('aStatus').textContent = t; $('aStatus').className = 'msg' + (err ? ' err' : ''); }
+  function applyPlace(r) {
+    A.vals['鄉鎮市區'] = r.district || ''; A.vals['村里'] = r.village || ''; A.vals['地址'] = r.address || '';
+    if (!A.sheetTouched && r.city) {
+      var want = sheetByName(r.city) ? r.city : (r.city === '新竹市' ? '新竹市' : '非新竹市');
+      if (sheetByName(want)) { A.sheet = want; $('aSheet').value = want; }
+    }
+    renderAddFields();
+    aStatus(r.address ? '已帶入地址，請確認門牌和村里是否正確。' : '查不到這個位置的地址，請手動輸入。', !r.address);
+  }
+  function setPin(ll, lookup) {
+    if (!P.marker) {
+      P.marker = L.marker(ll, { draggable: true, icon: L.divIcon({ className: '', html: '<div class="pick"></div>', iconSize: [26, 26], iconAnchor: [13, 31] }) }).addTo(P.map);
+      P.marker.on('dragend', function () { var p = P.marker.getLatLng(); setPin([p.lat, p.lng], true); });
+    } else P.marker.setLatLng(ll);
+    A.vals['座標'] = (+ll[0]).toFixed(7) + ',' + (+ll[1]).toFixed(7); A.dirty = true;
+    var ci = $('a_座標'); if (ci) ci.value = A.vals['座標'];
+    if (!lookup) return;
+    var seq = ++P.seq;
+    aStatus('查詢地址中…');
+    call('reverseGeocode', S.token, ll[0], ll[1]).then(function (r) {
+      if (!A || seq !== P.seq) return;
+      if (!r.ok) return aStatus(r.msg, true);
+      applyPlace(r);
+    }).catch(function (e) { if (A && seq === P.seq) aStatus('地址查詢失敗，請手動輸入', true); if (String(e && e.message).indexOf('AUTH_REQUIRED') >= 0) fail(e); });
+  }
+  function openAdd() {
+    var now = new Date(), start = S.view === 'list' && sheet() ? sheet().name : S.sheets[0].name;
+    A = { sheet: start, sheetTouched: false, dirty: false, photos: [null, null, null],
+          vals: { 'get日': now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()), 'get時間': pad(now.getHours()) + ':' + pad(now.getMinutes()) } };
+    var sel = $('aSheet'); sel.textContent = '';
+    S.sheets.forEach(function (s) { sel.appendChild(h('option', { value: s.name }, s.name)); });
+    sel.value = A.sheet;
+    $('aSearch').value = ''; $('aMore').open = false;
+    aStatus('在地圖上點一下放置圖釘，可拖曳微調；也可以直接在下面手動輸入。');
+    renderAddFields(); renderAddPhotos();
+    $('addDlg').showModal(); $('addDlg').scrollTop = 0;
+    loadLeaflet().then(function (L) {
+      if (!A) return;
+      if (!P.map) {
+        var c = S.map ? S.map.getCenter() : { lat: 24.8, lng: 120.97 };
+        P.map = L.map('pickmap').setView([c.lat, c.lng], 14);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        }).addTo(P.map);
+        P.map.on('click', function (e) { if (A) setPin([e.latlng.lat, e.latlng.lng], true); });
+      }
+      if (P.marker) { P.map.removeLayer(P.marker); P.marker = null; }
+      P.map.invalidateSize();
+    }).catch(function () { aStatus('地圖載入失敗，請手動輸入座標和地址', true); });
+  }
+  function closeAdd(force) {
+    if (!force && A && A.dirty && !confirm('尚未送出，確定要放棄這筆資料嗎？')) return;
+    A = null; P.seq++;
+    if ($('addDlg').open) $('addDlg').close();
+  }
+  $('addBtn').onclick = openAdd;
+  $('aCancel').onclick = function () { closeAdd(false); };
+  $('addDlg').addEventListener('cancel', function (e) { e.preventDefault(); closeAdd(false); });
+  $('aSheet').onchange = function () { A.sheet = $('aSheet').value; A.sheetTouched = true; renderAddFields(); };
+  $('aSearch').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); $('aSearchBtn').click(); } };
+  $('aSearchBtn').onclick = function () {
+    var q = $('aSearch').value.trim();
+    if (!q || !P.map) return;
+    var seq = ++P.seq;
+    aStatus('搜尋中…');
+    call('geocodeAddress', S.token, q).then(function (r) {
+      if (!A || seq !== P.seq) return;
+      if (!r.ok) return aStatus(r.msg, true);
+      setPin([r.lat, r.lng], false); P.map.setView([r.lat, r.lng], 17);
+      applyPlace(r);
+    }).catch(function () { if (A) aStatus('搜尋失敗，請直接在地圖上點選', true); });
+  };
+  $('aGpsBtn').onclick = function () {
+    if (!navigator.geolocation || !P.map) return aStatus('這個瀏覽器無法取得目前位置，請在地圖上點選', true);
+    aStatus('定位中…');
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      if (!A) return;
+      var ll = [pos.coords.latitude, pos.coords.longitude];
+      P.map.setView(ll, 17); setPin(ll, true);
+    }, function () { aStatus('無法取得目前位置，請允許定位權限，或直接在地圖上點選', true); },
+    { enableHighAccuracy: true, timeout: 15000 });
+  };
+  $('aSubmit').onclick = function () {
+    var s = sheetByName(A.sheet), fields = {}, missing = [];
+    s.cols.forEach(function (c) {
+      if (AUTO.indexOf(c.name) >= 0) return;
+      var v = String(A.vals[c.name] || '').trim();
+      if (v && ftype(c.name) === 'date') { var d = v.split('-'); v = (+d[0]) + '/' + (+d[1]) + '/' + (+d[2]); }
+      if (v) fields[c.name] = v;
+    });
+    REQ.forEach(function (n) { if (s.pos[n] != null && !fields[n]) missing.push(n); });
+    if (missing.length) return toast('請填寫：' + missing.join('、'));
+    if (fields['座標'] && !parseLL(fields['座標'])) return toast('座標格式請用「緯度,經度」');
+    if (!fields['座標'] && !confirm('還沒有設定位置，這隻貓不會出現在地圖上。仍要送出嗎？')) return;
+    var photos = [];
+    A.photos.forEach(function (p, k) { if (p) photos.push({ k: k, mime: p.mime, data: p.data }); });
+    $('aSubmit').disabled = true; $('aSubmit').textContent = photos.length ? '上傳中…' : '送出中…';
+    call('addCat', S.token, A.sheet, fields, photos).then(function (r) {
+      $('aSubmit').disabled = false; $('aSubmit').textContent = '送出';
+      if (!r.ok) return toast(r.msg);
+      var t = sheetByName(r.sheet);
+      t.rows.push(r.row); t.idx.push(indexOf(r.row)); S.gen++;
+      closeAdd(true);
+      renderTabs(); showView();
+      toast('已新增，貓號 ' + r.catNo);
+      openDetail(t, r.row);
+    }).catch(function (e) { $('aSubmit').disabled = false; $('aSubmit').textContent = '送出'; fail(e); });
+  };
+
+  /* ---------- Startup ---------- */
+  S.token = stored();
+  if (S.token) load(); else showLogin('');
+})();
+</script>
+</body>
+</html>
