@@ -47,6 +47,10 @@
   .tabs { display: flex; gap: 4px; flex: 1; overflow-x: auto; }
   .tabs button { border: 0; background: transparent; padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
   .tabs button.on { background: var(--ink); color: #fff; }
+  #refreshBtn { white-space: nowrap; padding: 6px 10px; }
+  #refreshBtn:disabled { animation: spin-fade 1s ease-in-out infinite alternate; }
+  @keyframes spin-fade { from { opacity: .4; } to { opacity: .9; } }
+  @media (max-width: 720px) { #refreshBtn .lbl { display: none; } }
   .who { font-size: 13px; color: var(--muted); white-space: nowrap; }
   .who button { padding: 4px 10px; font-size: 13px; margin-left: 6px; }
   .filters { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
@@ -189,6 +193,7 @@
   <header>
     <div class="top">
       <div class="tabs" id="tabs"></div>
+      <button id="refreshBtn" title="重新載入試算表資料" aria-label="重新整理">⟳<span class="lbl"> 重新整理</span></button>
       <button id="addBtn" class="primary hidden">＋ 新增</button>
       <div class="who"><span id="whoName"></span><button id="logoutBtn">登出</button></div>
     </div>
@@ -428,13 +433,23 @@
   }
 
   /* Auto-refresh: reload the spreadsheet every REFRESH_MIN minutes; skip while editing or when the page is in the background, preserving the current tab, search, and filters */
-  function refresh() {
-    if (!S.token || S.refreshing || S.editing || document.hidden || $('app').classList.contains('hidden')) return;
+  /* manual = true when the user pressed the refresh button: report the outcome instead of staying silent */
+  function refresh(manual) {
+    if (manual) {
+      if (S.editing) return toast('請先儲存或取消目前的編輯，再重新整理');
+      if (S.refreshing) return toast('正在更新中…');
+    }
+    if (!S.token || S.refreshing || S.editing || (!manual && document.hidden) || $('app').classList.contains('hidden')) return;
     S.refreshing = true;
     var gen = S.gen;
+    var done = function () { S.refreshing = false; $('refreshBtn').disabled = false; };
+    if (manual) $('refreshBtn').disabled = true;
     call('getData', S.token).then(function (d) {
-      S.refreshing = false;
-      if (S.editing || gen !== S.gen) return;            // Editing started or a save just completed: discard this result and try again next cycle
+      done();
+      if (S.editing || gen !== S.gen) {                   // Editing started or a save just completed: discard this result and try again next cycle
+        if (manual) toast('資料剛有變動，請再按一次重新整理');
+        return;
+      }
       var curName = sheet() ? sheet().name : '', open = S.open;
       prep(d);
       S.cur = 0;
@@ -450,12 +465,15 @@
         } else { $('dlg').close(); toast('這筆資料已不在試算表中'); }
       }
       renderTabs(); showView();
+      if (manual) { var t = new Date(); toast('已更新（' + ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2) + '）'); }
     }).catch(function (e) {
-      S.refreshing = false;
-      if (String((e && e.message) || e).indexOf('AUTH_REQUIRED') >= 0) fail(e);   // Retry other errors, such as connection failures, during the next cycle
+      done();
+      if (String((e && e.message) || e).indexOf('AUTH_REQUIRED') >= 0) return fail(e);
+      if (manual) toast('更新失敗：' + ((e && e.message) || e));   // Automatic refreshes retry quietly during the next cycle
     });
   }
-  setInterval(refresh, REFRESH_MIN * 60000);
+  $('refreshBtn').onclick = function () { refresh(true); };
+  setInterval(function () { refresh(false); }, REFRESH_MIN * 60000);
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden && Date.now() - S.loadedAt > REFRESH_MIN * 60000) refresh();
   });
