@@ -1506,7 +1506,7 @@
   }
   $('stYear').onchange = function () { ST.year = $('stYear').value; renderStats(); };
 
-  /* ---------- Team stats: precomputed hourly by the backend (Stats.js), the app only reads the stored result ---------- */
+  /* ---------- Team stats: precomputed daily by the backend (Stats.js), the app only reads the stored result ---------- */
   var TM = { data: null, at: 0, loading: false, err: '', year: '', series: 'all' };
   var YEAR_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];  // validated categorical order
   var SERIES = [['all', '總和'], ['male', '公'], ['female', '母']];
@@ -1517,7 +1517,7 @@
     return isNaN(d) ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
   function renderTeam(force) {
-    if (!TM.data || force || Date.now() - TM.at > 5 * 60000) {
+    if (!TM.data || force || Date.now() - TM.at > 30 * 60000) {
       if (!TM.data) { $('tmBody').classList.add('hidden'); tmStatus(TM.err || '載入中…', !!TM.err); }
       if (!TM.loading) {
         TM.loading = true;
@@ -1540,7 +1540,8 @@
     ys.appendChild(h('option', { value: '' }, '全部年度'));
     yrs.slice().reverse().forEach(function (y) { ys.appendChild(h('option', { value: y }, y + ' 年')); });
     ys.value = TM.year;
-    tmStatus('統計時間：' + fmtTime(D.generatedAt) + '（每 ' + (D.everyHours || 1) + ' 小時自動更新一次）・' +
+    var every = D.everyHours || 24;
+    tmStatus('統計時間：' + fmtTime(D.generatedAt) + '（' + (every % 24 ? '每 ' + every + ' 小時' : every === 24 ? '每天' : '每 ' + every / 24 + ' 天') + '自動更新一次）・' +
       (D.first ? '資料從 ' + D.first.y + ' 年 ' + D.first.m + ' 月開始' : ''));
     $('tmBody').classList.remove('hidden');
 
