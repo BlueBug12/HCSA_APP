@@ -146,6 +146,8 @@
   .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .chip small { color: var(--muted); margin-left: 4px; }
   .chip.on small { color: inherit; opacity: .8; }
+  .recenthd { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .recenthd select { width: auto; padding: 2px 6px; font-size: 13px; }
   .reqh::after { content: " ＊"; color: var(--danger); }
   .catcard { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; margin-bottom: 10px;
              display: grid; grid-template-columns: 120px 1fr; gap: 10px; }
@@ -238,9 +240,11 @@
     </div>
     <div class="sec">
       <h3>捕捉位置</h3>
-      <div class="sub">我最近的地點</div>
+      <div class="sub recenthd">
+        <span>我最近的地點</span>
+        <label>顯示 <select id="aRecentN" aria-label="最近地點顯示筆數"></select> 筆</label>
+      </div>
       <div class="chips" id="aRecent"><span class="sub">載入中…</span></div>
-      <div id="aNearWrap" class="hidden"><div class="sub">附近曾抓過的地點</div><div class="chips" id="aNear"></div></div>
       <div class="arow">
         <input id="aSearch" type="search" placeholder="輸入地址或地標搜尋">
         <button id="aSearchBtn">搜尋</button>
@@ -818,7 +822,7 @@
    * Same flow as the GET Google Form: the request goes to the GRS project (app_get_api.js),
    * which runs getFormHandler.processGetData — sheet rows, TG, report system, location cache, photo filing.
    */
-  var DRAFT_KEY = 'tnr_get_draft', MAX_CATS = 10;
+  var DRAFT_KEY = 'tnr_get_draft', RECENT_N_KEY = 'tnr_recent_n', RECENT_N_OPTS = [5, 10, 15, 20, 30, 50], MAX_CATS = 10;
   var A = null, P = { map: null, marker: null, seq: 0 }, GOPT = null;
   function pad(n) { return ('0' + n).slice(-2); }
   function uid() {
@@ -857,6 +861,19 @@
     $('aCoor').className = 'v' + (A.loc.coor ? '' : ' none');
     $('aArea').textContent = A.loc.area || '-';
   }
+  function recentN() {
+    var n = 15;
+    try { n = parseInt(localStorage.getItem(RECENT_N_KEY), 10) || 15; } catch (e) {}
+    return RECENT_N_OPTS.indexOf(n) >= 0 ? n : 15;
+  }
+  function loadRecent() {
+    A.recent = null; renderRecent(null);
+    var cur = A;
+    gcall('getMyRecentLocations', S.token, recentN()).then(function (list) {
+      if (A !== cur) return;
+      A.recent = list; renderRecent(list);
+    }).catch(function () { if (A === cur) { A.recent = []; renderRecent([]); } });
+  }
   function locChip(l, extra) {
     var label = l.addr + (l.complex ? ' · ' + l.complex : '');
     return h('button', { class: 'chip' + (A.loc.preset && A.loc.preset.coor === l.coor && A.loc.addr === l.addr ? ' on' : ''),
@@ -868,18 +885,13 @@
     if (!list.length) return box.appendChild(h('span', { class: 'sub' }, '還沒有紀錄，請在地圖上選擇位置'));
     list.forEach(function (l) { box.appendChild(locChip(l, l.last_date)); });
   }
-  function renderNear(list) {
-    $('aNearWrap').classList.toggle('hidden', !list || !list.length);
-    var box = $('aNear'); box.textContent = '';
-    (list || []).forEach(function (l) { box.appendChild(locChip(l, l.distance + 'm・' + l.count + '筆')); });
-  }
   function pickPreset(l) {
     A.loc = { coor: l.coor, addr: l.addr, complex: l.complex || '', area: (l.region + ' ' + (l.village || '')).trim(),
               preset: { coor: l.coor, region: l.region, village: l.village } };
     var ll = parseLL(l.coor);
     if (ll && P.map) { placeMarker(ll); P.map.setView(ll, 17); }
     aStatus('已帶入常用地點，可修改地址或位置備註；移動圖釘會改用新的座標。');
-    renderLoc(); renderRecent(A.recent); renderNear(A.near); saveDraft();
+    renderLoc(); renderRecent(A.recent); saveDraft();
   }
   function placeMarker(ll) {
     if (!P.marker) {
@@ -887,7 +899,7 @@
       P.marker.on('dragend', function () { var p = P.marker.getLatLng(); setPin([p.lat, p.lng]); });
     } else P.marker.setLatLng(ll);
   }
-  /* User-chosen point: drop the preset, look up the address, and list past locations nearby */
+  /* User-chosen point: drop the preset and look up the address */
   function setPin(ll) {
     placeMarker(ll);
     A.loc.coor = (+ll[0]).toFixed(7) + ',' + (+ll[1]).toFixed(7);
@@ -903,10 +915,6 @@
       renderLoc(); saveDraft();
       aStatus(r.address ? '已帶入地址，請確認門牌是否正確。' : '查不到這個位置的地址，請手動輸入。', !r.address);
     }).catch(function (e) { if (A && seq === P.seq) aStatus('地址查詢失敗，請手動輸入地址', true); if (String(e && e.message).indexOf('AUTH_REQUIRED') >= 0) fail(e); });
-    gcall('getNearbyLocations', S.token, ll[0], ll[1]).then(function (list) {
-      if (!A || seq !== P.seq) return;
-      A.near = list; renderNear(list);
-    }).catch(function () {});
   }
 
   function catcherList() {
@@ -992,7 +1000,7 @@
     $('aSubmit').classList.toggle('hidden', !!A.done); $('aCancel').textContent = A.done ? '關閉' : '取消';
     $('aDate').value = A.date; $('aTime').value = A.time;
     $('aReview').value = A.review; $('aFeedback').value = A.feedback;
-    renderLoc(); renderRecent(A.recent); renderNear(A.near); renderCatchers(); renderCats(); renderReport();
+    renderLoc(); renderRecent(A.recent); renderCatchers(); renderCats(); renderReport();
   }
 
   function openAdd(base) {
@@ -1004,7 +1012,7 @@
       if (!base) clearDraft();
       A = newGet(base);
     }
-    A.recent = null; A.near = null;
+    A.recent = null;
     $('aSearch').value = ''; $('aMore').open = !!(A.report || A.review || A.feedback);
     aStatus('選擇常用地點，或在地圖上點一下放置圖釘（可拖曳微調）。');
     renderAll();
@@ -1017,10 +1025,7 @@
       if (!A.catchers.length && !A.dirty) A.catchers = [o.user.nickname];
       renderCatchers(); renderCats(); renderReport();
     }).catch(function (e) { fail(e); });
-    gcall('getMyRecentLocations', S.token, 15).then(function (list) {
-      if (!A) return;
-      A.recent = list; renderRecent(list);
-    }).catch(function () { if (A) { A.recent = []; renderRecent([]); } });
+    loadRecent();
 
     loadLeaflet().then(function (L) {
       if (!A) return;
@@ -1054,6 +1059,12 @@
   $('aReport').onchange = function () { A.report = $('aReport').value; saveDraft(); };
   $('aReview').oninput = function () { A.review = $('aReview').value; saveDraft(); };
   $('aFeedback').oninput = function () { A.feedback = $('aFeedback').value; saveDraft(); };
+  RECENT_N_OPTS.forEach(function (n) { $('aRecentN').appendChild(h('option', { value: n }, n)); });
+  $('aRecentN').value = recentN();
+  $('aRecentN').onchange = function () {
+    try { localStorage.setItem(RECENT_N_KEY, $('aRecentN').value); } catch (e) {}
+    if (A) loadRecent();
+  };
   $('aAddCat').onclick = function () {
     if (A.cats.length >= MAX_CATS) return;
     A.cats.push(newCat()); renderCats(); saveDraft();
