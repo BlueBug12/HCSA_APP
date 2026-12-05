@@ -152,6 +152,10 @@
   .chip.on small { color: inherit; opacity: .8; }
   .recenthd { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .recenthd select { width: auto; padding: 2px 6px; font-size: 13px; }
+  .aerr { background: #fbe9e7; color: var(--danger); border: 1px solid #f0c4bd; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; white-space: pre-line; }
+  .catcard.missing { border-color: var(--danger); }
+  .photo .box.missing { outline: 2px solid var(--danger); outline-offset: -2px; color: var(--danger); }
+  select.missing, input.missing { border-color: var(--danger); }
   .reqh::after { content: " ＊"; color: var(--danger); }
   .catcard { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; margin-bottom: 10px;
              display: grid; grid-template-columns: 120px 1fr; gap: 10px; }
@@ -236,6 +240,7 @@
     <button id="aSubmit" class="primary">送出</button>
   </div>
   <div class="dbody" id="aForm">
+    <div class="aerr hidden" id="aErr" role="alert"></div>
     <div class="sec">
       <h3>捕捉時間</h3>
       <div class="fields">
@@ -365,7 +370,11 @@
   function stored() { try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; } }
   var toastTimer;
   function toast(t) {
-    $('toast').textContent = t; $('toast').classList.remove('hidden');
+    // A modal <dialog> sits in the browser's top layer and covers everything else regardless of z-index,
+    // so move the toast into the open dialog; otherwise its messages are hidden behind it
+    var el = $('toast'), host = document.querySelector('dialog[open]') || document.body;
+    if (el.parentNode !== host) host.appendChild(el);
+    el.textContent = t; el.classList.remove('hidden');
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { $('toast').classList.add('hidden'); }, 3500);
   }
   function fail(e) {
@@ -961,31 +970,46 @@
     var box = $('aCats'); box.textContent = '';
     $('aCatCount').textContent = A.cats.length + ' 隻';
     A.cats.forEach(function (c, i) {
-      var colorSel = h('select', { 'aria-label': '第' + (i + 1) + '隻貓的花色' }, h('option', { value: '' }, '花色＊'));
-      ((GOPT && GOPT.colors) || []).forEach(function (o) { colorSel.appendChild(h('option', { value: o }, o)); });
-      colorSel.value = c.color;
-      colorSel.onchange = function () { c.color = colorSel.value; saveDraft(); };
+      var colors = (GOPT && GOPT.colors) || [];
+      if (c.colorOther == null) c.colorOther = !!c.color && colors.indexOf(c.color) < 0;
+      var colorSel = h('select', { 'aria-label': '第' + (i + 1) + '隻貓的花色' }, h('option', { value: '' }, '花色（必填）'));
+      colors.forEach(function (o) { colorSel.appendChild(h('option', { value: o }, o)); });
+      colorSel.appendChild(h('option', { value: '__other__' }, '其他（自行填寫）'));
+      colorSel.value = c.colorOther ? '__other__' : c.color;
+      var colorIn = h('input', { type: 'text', maxlength: 20, placeholder: '自行填寫花色', 'aria-label': '第' + (i + 1) + '隻貓的花色（自行填寫）',
+                                 class: c.colorOther ? '' : 'hidden' });
+      colorIn.value = c.colorOther ? c.color : '';
+      colorIn.oninput = function () { c.color = colorIn.value; saveDraft(); };
+      colorSel.onchange = function () {
+        c.colorOther = colorSel.value === '__other__';
+        c.color = c.colorOther ? colorIn.value : colorSel.value;
+        colorIn.classList.toggle('hidden', !c.colorOther);
+        if (c.colorOther) colorIn.focus();
+        saveDraft();
+      };
+      var noColor = A.showErrors && !String(c.color).trim(), noPhoto = A.showErrors && !c.photo;
+      if (noColor) { colorSel.classList.add('missing'); colorIn.classList.add('missing'); }
       var remark = h('textarea', { rows: 2, placeholder: '備註（例：長尾、左眼受傷、親人）', 'aria-label': '第' + (i + 1) + '隻貓的備註' });
       remark.value = c.remark;
       remark.oninput = function () { c.remark = remark.value; saveDraft(); };
-      var inner = h('div', { class: 'box pbox' });
+      var inner = h('div', { class: 'box pbox' + (noPhoto ? ' missing' : '') });
       if (c.photo) {
         inner.appendChild(h('img', { src: c.photo.url, alt: '第' + (i + 1) + '隻貓的籠內照' }));
         inner.appendChild(h('button', { class: 'rm', 'aria-label': '移除照片', onclick: function () { c.photo = null; renderCats(); } }, '✕'));
       } else {
-        inner.appendChild(document.createTextNode('＋ 籠內照＊'));
+        inner.appendChild(document.createTextNode('＋ 籠內照（必填）'));
         var fi = h('input', { type: 'file', accept: 'image/*', 'aria-label': '第' + (i + 1) + '隻貓的籠內照' });
         fi.onchange = function () { if (fi.files[0]) shrink(fi.files[0], c); };
         inner.appendChild(fi);
       }
-      box.appendChild(h('div', { class: 'catcard' },
+      box.appendChild(h('div', { class: 'catcard' + (noColor || noPhoto ? ' missing' : '') },
         h('div', { class: 'ct' }, '第 ' + (i + 1) + ' 隻',
           A.cats.length > 1 ? h('button', { onclick: function () {
             if ((c.photo || c.color || c.remark) && !confirm('確定移除第 ' + (i + 1) + ' 隻？')) return;
             A.cats.splice(i, 1); renderCats(); saveDraft();
           } }, '移除') : null),
         h('div', { class: 'photo' }, inner),
-        h('div', { class: 'cf' }, colorSel, remark)));
+        h('div', { class: 'cf' }, colorSel, colorIn, remark)));
     });
     $('aAddCat').disabled = A.cats.length >= MAX_CATS;
     $('aAddCat').textContent = A.cats.length >= MAX_CATS ? '一次最多 ' + MAX_CATS + ' 隻' : '＋ 再加一隻';
@@ -1030,7 +1054,7 @@
       if (!base) clearDraft();
       A = newGet(base);
     }
-    A.recent = null;
+    A.recent = null; A.showErrors = false; aErr('');
     $('aSearch').value = ''; $('aMore').open = !!(A.report || A.review || A.feedback);
     aStatus('選擇常用地點，或在地圖上點一下放置圖釘（可拖曳微調）。');
     renderAll();
@@ -1042,7 +1066,10 @@
       if (!A) return;
       if (!A.catchers.length && !A.dirty) A.catchers = [o.user.nickname];
       renderCatchers(); renderCats(); renderReport();
-    }).catch(function (e) { fail(e); });
+    }).catch(function (e) {
+      if (String((e && e.message) || e).indexOf('AUTH_REQUIRED') >= 0) return fail(e);
+      if (A) aErr('選項載入失敗：' + ((e && e.message) || e) + '\n請重新整理頁面再試一次。');
+    });
     loadRecent();
 
     loadLeaflet().then(function (L) {
@@ -1117,20 +1144,26 @@
     if (!String(A.loc.addr).trim()) p.push('捕捉地址');
     if (!catcherList().length) p.push('捕捉者');
     A.cats.forEach(function (c, i) {
-      if (!c.color) p.push('第' + (i + 1) + '隻的花色');
+      if (!String(c.color).trim()) p.push('第' + (i + 1) + '隻的花色');
       if (!c.photo) p.push('第' + (i + 1) + '隻的籠內照');
     });
     return p;
   }
+  function aErr(t) {
+    $('aErr').textContent = t || ''; $('aErr').classList.toggle('hidden', !t);
+    if (t) $('aErr').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
   function colorSummary() {
     var cnt = {}, order = [];
-    A.cats.forEach(function (c) { if (!(c.color in cnt)) { cnt[c.color] = 0; order.push(c.color); } cnt[c.color]++; });
+    A.cats.forEach(function (c) { var k = String(c.color).trim(); if (!(k in cnt)) { cnt[k] = 0; order.push(k); } cnt[k]++; });
     return order.map(function (k) { return k + 'x' + cnt[k]; }).join(' ');
   }
   $('aSubmit').onclick = function () {
-    if (!GOPT) return toast('選項還在載入，請稍候');
+    if (!GOPT) return aErr('選項還沒載入完成，請稍候再按送出。如果一直沒有載入，請重新整理頁面。');
     var miss = getProblems();
-    if (miss.length) return toast('請填寫：' + miss.join('、'));
+    A.showErrors = miss.length > 0; renderCats();
+    if (miss.length) return aErr('還有欄位沒填：\n' + miss.join('、'));
+    aErr('');
     if (!confirm('確認送出？\n\n日期：' + A.date + ' ' + A.time + '\n地址：' + A.loc.addr +
                  (A.loc.complex ? '（' + A.loc.complex + '）' : '') + '\n捕捉者：' + catcherList().join(',') +
                  '\n花色與隻數：' + colorSummary())) return;
@@ -1138,13 +1171,13 @@
       submission_id: A.sid, date: A.date, time: A.time,
       location: { coor: A.loc.coor, addr: A.loc.addr.trim(), complex: A.loc.complex.trim(), preset: A.loc.preset },
       catchers: catcherList(), report_id: A.report, review: A.review, feedback: A.feedback,
-      cats: A.cats.map(function (c) { return { color: c.color, remark: c.remark, photo: { mime: c.photo.mime, data: c.photo.data } }; })
+      cats: A.cats.map(function (c) { return { color: String(c.color).trim(), remark: c.remark, photo: { mime: c.photo.mime, data: c.photo.data } }; })
     };
     var cur = A;
     $('aSubmit').disabled = true; $('aSubmit').textContent = '處理中…（約 ' + (10 + A.cats.length * 5) + ' 秒）';
     gcall('submitGet', S.token, payload).then(function (r) {
       $('aSubmit').disabled = false; $('aSubmit').textContent = '送出';
-      if (!r.ok) return toast(r.msg);
+      if (!r.ok) return aErr(r.msg);
       clearDraft();
       if (A !== cur) { toast('已新增：' + r.cats.map(function (c) { return c.cat_id; }).join('、')); return; }
       A.done = r;
@@ -1157,7 +1190,7 @@
       $('aSubmit').disabled = false; $('aSubmit').textContent = '送出';
       var m = String((e && e.message) || e);
       if (m.indexOf('AUTH_REQUIRED') >= 0) return fail(e);
-      toast('送出失敗：' + m + '（可以再按一次送出，不會重複建檔）');
+      aErr('送出失敗：' + m + '\n可以再按一次送出，不會重複建檔。');
     });
   };
   $('aDoneBtn').onclick = function () { closeAdd(true); };
