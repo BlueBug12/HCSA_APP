@@ -205,6 +205,29 @@
   .bar .bn { text-align: right; font-variant-numeric: tabular-nums; }
   .bar:hover .bf { filter: brightness(1.15); }
   .sth3 { font-size: 15px; margin: 18px 0 8px; }
+  .bar { grid-template-columns: minmax(64px, 38%) 1fr 44px; }
+  .phead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+  .phead h3 { margin: 0; }
+  .lwrap { position: relative; }
+  .lchart { width: 100%; height: auto; display: block; touch-action: pan-y; }
+  .lchart .grid { stroke: var(--line); stroke-width: 1; }
+  .lchart .base { stroke: var(--muted); stroke-width: 1; }
+  .lchart .ax { font-size: 11px; fill: var(--muted); }
+  .lchart .dl { font-size: 12px; fill: var(--ink, #24211c); font-weight: 600; }
+  .lchart .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .lchart .mk { stroke: #fff; stroke-width: 2; }
+  .lchart .hair { stroke: var(--muted); stroke-width: 1; }
+  .lchart rect:focus { outline: none; }
+  .lchart rect:focus-visible { outline: 2px solid var(--accent); }
+  .ltip { position: absolute; top: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px;
+          font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.15); pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .clegend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; margin: 6px 0 2px; }
+  .ltip i, .clegend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
+  .ltd summary { cursor: pointer; font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .ltscroll { overflow-x: auto; }
+  .ltable { border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; margin-top: 6px; }
+  .ltable th, .ltable td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: right; white-space: nowrap; }
+  .ltable tr > th:first-child { text-align: left; }
   .tphotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
   .tphotos .photo .box { aspect-ratio: 1; }
   #tVideoBox input[type=file] { padding: 6px; }
@@ -310,6 +333,31 @@
         </div>
         <h3 class="sth3">最近的紀錄</h3>
         <div class="grid" id="stRecent"></div>
+      </div>
+    </div>
+    <div id="teamView" class="hidden">
+      <div class="sthead">
+        <h2>我們的戰績表</h2>
+        <label class="sub">年度 <select id="tmYear" aria-label="我們的戰績表年度"></select></label>
+      </div>
+      <div class="msg" id="tmStatus" role="status"></div>
+      <div id="tmBody" class="hidden">
+        <div class="tiles" id="tmTiles"></div>
+        <section class="panel">
+          <div class="phead"><h3>各年度每月抓到的貓</h3><div class="chips" id="tmSeries" role="group" aria-label="性別"></div></div>
+          <div id="tmTrend"></div>
+        </section>
+        <div class="stgrid">
+          <section class="panel"><h3>花色比例</h3><div class="bars" id="tmColors"></div></section>
+          <section class="panel"><h3>抓貓地區（前 10）</h3><div class="bars" id="tmAreas"></div></section>
+          <section class="panel"><h3 id="tmYearRankTitle">抓紮排行</h3><div class="bars" id="tmRankYear"></div></section>
+          <section class="panel"><h3>最近一年抓紮排行</h3><div class="bars" id="tmRank365"></div></section>
+          <section class="panel"><h3>最近 30 天抓紮排行</h3><div class="bars" id="tmRank30"></div></section>
+          <section class="panel"><h3>最近一年紮後追蹤排行</h3><div class="bars" id="tmTrack365"></div></section>
+          <section class="panel"><h3>最近 30 天紮後追蹤排行</h3><div class="bars" id="tmTrack30"></div></section>
+          <section class="panel"><h3>累計紮後追蹤排行</h3><div class="bars" id="tmTrackAll"></div></section>
+        </div>
+        <p class="sub">抓紮排行依「捕捉者」欄位計算（多人一起抓時每人各算一隻）；追蹤排行依紮後追蹤紀錄筆數計算（表單與 app 都算）。</p>
       </div>
     </div>
   </main>
@@ -556,7 +604,7 @@
   $('email').onkeydown = function (e) { if (e.key === 'Enter') $('sendBtn').click(); };
   $('code').onkeydown = function (e) { if (e.key === 'Enter') $('verifyBtn').click(); };
   $('logoutBtn').onclick = function () {
-    var t = S.token; S.token = null; store(null); ST.me = null; ST.err = '';
+    var t = S.token; S.token = null; store(null); ST.me = null; ST.err = ''; TM.data = null; TM.err = '';
     if (t) call('logout', t).catch(function () {});
     showLogin('已登出');
   };
@@ -693,7 +741,7 @@
         S.view = 'list'; S.cur = n; S.f = {}; S.shown = PAGE; renderTabs(); showView();
       } }, s.name + ' ' + s.rows.length));
     });
-    [['map', '地圖'], ['find', '找貓貓'], ['stats', '我的戰績表']].forEach(function (v) {
+    [['map', '地圖'], ['find', '找貓貓'], ['stats', '我的戰績表'], ['team', '我們的戰績表']].forEach(function (v) {
       t.appendChild(h('button', { class: S.view === v[0] ? 'on' : '', onclick: function () {
         S.view = v[0]; renderTabs(); showView();
       } }, v[1]));
@@ -702,16 +750,18 @@
   function showView() {
     var v = S.view;
     $('sel').classList.toggle('hidden', v !== 'list');
-    $('q').classList.toggle('hidden', v === 'find' || v === 'stats');
-    $('count').classList.toggle('hidden', v === 'find' || v === 'stats');
+    $('q').classList.toggle('hidden', v === 'find' || v === 'stats' || v === 'team');
+    $('count').classList.toggle('hidden', v === 'find' || v === 'stats' || v === 'team');
     $('grid').classList.toggle('hidden', v !== 'list');
     $('mapView').classList.toggle('hidden', v !== 'map');
     $('findView').classList.toggle('hidden', v !== 'find');
     $('statsView').classList.toggle('hidden', v !== 'stats');
+    $('teamView').classList.toggle('hidden', v !== 'team');
     if (v !== 'list') $('moreBtn').classList.add('hidden');
     if (v === 'map') renderMapView();
     else if (v === 'find') renderFindView();
     else if (v === 'stats') renderStats();
+    else if (v === 'team') renderTeam();
     else { renderFilters(); renderList(); }
   }
   function redraw() { if (S.view === 'map') drawMarkers(); else renderList(); }
@@ -1357,15 +1407,16 @@
     });
     return out.sort(function (a, b) { return dateKey(b.s, b.row) - dateKey(a.s, a.row) || String(key(b.s, b.row)).localeCompare(String(key(a.s, a.row))); });
   }
-  function barList(boxId, pairs, emptyText) {
+  function barList(boxId, pairs, emptyText, unit, fmt) {
+    unit = unit || '隻';
     var box = $(boxId); box.textContent = '';
     if (!pairs.length) { box.appendChild(h('div', { class: 'sub' }, emptyText || '沒有資料')); return; }
     var max = Math.max.apply(null, pairs.map(function (p) { return p[1]; })) || 1;
     pairs.forEach(function (p) {
-      box.appendChild(h('div', { class: 'bar', title: p[0] + '：' + p[1] + ' 隻' },
+      box.appendChild(h('div', { class: 'bar', title: p[0] + '：' + p[1] + ' ' + unit + (fmt ? '（' + fmt(p[1]) + '）' : '') },
         h('span', { class: 'bl' }, p[0]),
         h('span', { class: 'bt' }, h('span', { class: 'bf', style: 'display:block;width:' + (p[1] / max * 100).toFixed(1) + '%' })),
-        h('span', { class: 'bn' }, p[1])));
+        h('span', { class: 'bn' }, fmt ? fmt(p[1]) : p[1])));
     });
   }
   function countBy(items, fn) {
@@ -1423,7 +1474,7 @@
     tiles.appendChild(tile(ST.year ? ST.year + ' 年抓到的貓' : '累計抓到的貓', rows.length));
     tiles.appendChild(tile('已結紮', neutered, rows.length ? Math.round(neutered / rows.length * 100) + '%' : ''));
     tiles.appendChild(tile('已回置', returned));
-    tiles.appendChild(tile('已完成追蹤', tracked));
+    tiles.appendChild(tile('已完成追蹤', tracked, '追蹤率 ' + (returned ? Math.round(tracked / returned * 100) + '%' : '—') + '（已追蹤 / 已回置）'));
     tiles.appendChild(tile('最近 30 天', last30));
     if (all.length) {
       var f = all[0], fp = dateParts(f.s, f.row);
@@ -1454,6 +1505,167 @@
     pump();
   }
   $('stYear').onchange = function () { ST.year = $('stYear').value; renderStats(); };
+
+  /* ---------- Team stats: precomputed hourly by the backend (Stats.js), the app only reads the stored result ---------- */
+  var TM = { data: null, at: 0, loading: false, err: '', year: '', series: 'all' };
+  var YEAR_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];  // validated categorical order
+  var SERIES = [['all', '總和'], ['male', '公'], ['female', '母']];
+  function tmStatus(t, err) { $('tmStatus').textContent = t; $('tmStatus').className = 'msg' + (err ? ' err' : ''); }
+  function pct(a, b) { return b ? Math.round(a / b * 100) + '%' : '—'; }
+  function fmtTime(iso) {
+    var d = new Date(iso);
+    return isNaN(d) ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function renderTeam(force) {
+    if (!TM.data || force || Date.now() - TM.at > 5 * 60000) {
+      if (!TM.data) { $('tmBody').classList.add('hidden'); tmStatus(TM.err || '載入中…', !!TM.err); }
+      if (!TM.loading) {
+        TM.loading = true;
+        call('getTeamStats', S.token).then(function (d) {
+          TM.loading = false; TM.data = d; TM.at = Date.now(); TM.err = '';
+          if (S.view === 'team') renderTeam();
+        }).catch(function (e) {
+          TM.loading = false;
+          var m = String((e && e.message) || e);
+          if (m.indexOf('AUTH_REQUIRED') >= 0) return fail(e);
+          TM.err = '統計資料載入失敗：' + m;
+          if (S.view === 'team' && !TM.data) tmStatus(TM.err, true);
+        });
+      }
+      if (!TM.data) return;
+    }
+    var D = TM.data, yrs = Object.keys(D.years).sort();
+    if (TM.year && !D.years[TM.year]) TM.year = '';
+    var ys = $('tmYear'); ys.textContent = '';
+    ys.appendChild(h('option', { value: '' }, '全部年度'));
+    yrs.slice().reverse().forEach(function (y) { ys.appendChild(h('option', { value: y }, y + ' 年')); });
+    ys.value = TM.year;
+    tmStatus('統計時間：' + fmtTime(D.generatedAt) + '（每 ' + (D.everyHours || 1) + ' 小時自動更新一次）・' +
+      (D.first ? '資料從 ' + D.first.y + ' 年 ' + D.first.m + ' 月開始' : ''));
+    $('tmBody').classList.remove('hidden');
+
+    var T = TM.year ? D.years[TM.year] : D.totals, label = TM.year ? TM.year + ' 年' : '累計';
+    var tiles = $('tmTiles'); tiles.textContent = '';
+    tiles.appendChild(tile(label + '抓到的貓', T.cats, '新竹市 ' + T.hc + '・非新竹市 ' + T.nhc));
+    tiles.appendChild(tile('已結紮', T.neutered, '結紮率 ' + pct(T.neutered, T.cats)));
+    tiles.appendChild(tile('已回置', T.returned, '回置率 ' + pct(T.returned, T.cats)));
+    tiles.appendChild(tile('已完成追蹤', T.tracked, '追蹤率 ' + pct(T.tracked, T.returned) + '（已追蹤 / 已回置）'));
+    tiles.appendChild(tile('公 / 母', T.male + ' / ' + T.female, T.cats - T.male - T.female ? '未填性別 ' + (T.cats - T.male - T.female) : ''));
+    tiles.appendChild(tile(label + '參與志工', T.volunteers, '捕捉者欄位中出現過的人數'));
+    tiles.appendChild(tile('最近 30 天', D.recent.last30, '出勤志工 ' + D.recent.active30 + ' 人・最近一年 ' + D.recent.last365 + ' 隻'));
+
+    var sc = $('tmSeries'); sc.textContent = '';
+    SERIES.forEach(function (p) {
+      sc.appendChild(h('button', { class: 'chip' + (TM.series === p[0] ? ' on' : ''), 'aria-pressed': TM.series === p[0] ? 'true' : 'false',
+        onclick: function () { TM.series = p[0]; renderTeam(); } }, p[1]));
+    });
+    lineChart($('tmTrend'), yrs.slice(-YEAR_COLORS.length), D, TM.series);
+
+    var cats = T.cats || 1;
+    barList('tmColors', T.colors.map(function (p) { return [p[0], p[1]]; }), '沒有花色資料', '隻', function (n) { return Math.round(n / cats * 100) + '%'; });
+    barList('tmAreas', T.areas, '沒有地區資料', '隻');
+    $('tmYearRankTitle').textContent = (TM.year ? TM.year + ' 年' : '累計') + '抓紮排行';
+    barList('tmRankYear', rankPairs(T.catchers), '沒有資料', '隻');
+    barList('tmRank365', rankPairs(D.rank.catch365), '最近一年沒有紀錄', '隻');
+    barList('tmRank30', rankPairs(D.rank.catch30), '最近 30 天沒有紀錄', '隻');
+    barList('tmTrack365', rankPairs(D.rank.track365), '最近一年沒有追蹤紀錄', '筆');
+    barList('tmTrack30', rankPairs(D.rank.track30), '最近 30 天沒有追蹤紀錄', '筆');
+    barList('tmTrackAll', rankPairs(D.rank.trackAll), '還沒有追蹤紀錄', '筆');
+  }
+  function rankPairs(list) { return (list || []).map(function (p, i) { return [(i + 1) + '. ' + p[0], p[1]]; }); }
+  $('tmYear').onchange = function () { TM.year = $('tmYear').value; renderTeam(); };
+
+  /* Monthly line chart: one line per year (colour follows the year, never its rank), crosshair tooltip, table view */
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function sv(tag, attrs) { var e = document.createElementNS(SVGNS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+  function lineChart(box, years, D, series) {
+    box.textContent = '';
+    var allYears = Object.keys(D.years).sort();
+    var color = function (y) { return YEAR_COLORS[allYears.indexOf(y) % YEAR_COLORS.length]; };
+    var now = new Date(), rocNow = String(now.getFullYear() - 1911), monthNow = now.getMonth() + 1;
+    var data = years.map(function (y) {
+      return { y: y, v: D.years[y].monthly[series].map(function (n, i) { return y === rocNow && i + 1 > monthNow ? null : n; }) };
+    });
+    if (!data.length) { box.appendChild(h('div', { class: 'sub' }, '還沒有資料')); return; }
+    var max = 0;
+    data.forEach(function (s) { s.v.forEach(function (n) { if (n > max) max = n; }); });
+    var step = max <= 5 ? 1 : max <= 20 ? 5 : max <= 50 ? 10 : max <= 100 ? 20 : Math.ceil(max / 5 / 50) * 50;
+    var top = Math.max(step, Math.ceil(max / step) * step);
+    var W = 640, H = 260, L = 36, R = 56, Tp = 12, B = 28, pw = W - L - R, ph = H - Tp - B;
+    var X = function (i) { return L + pw * i / 11; }, Y = function (n) { return Tp + ph - ph * n / top; };
+    var svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'lchart', role: 'img',
+      'aria-label': '各年度每月抓到的貓（' + SERIES.filter(function (p) { return p[0] === series; })[0][1] + '）折線圖，詳細數字見下方表格' });
+    for (var g = 0; g <= top; g += step) {
+      svg.appendChild(sv('line', { x1: L, x2: W - R, y1: Y(g), y2: Y(g), class: g ? 'grid' : 'base' }));
+      var t = sv('text', { x: L - 6, y: Y(g) + 4, class: 'ax', 'text-anchor': 'end' }); t.textContent = g; svg.appendChild(t);
+    }
+    for (var m = 0; m < 12; m++) {
+      var tx = sv('text', { x: X(m), y: H - 8, class: 'ax', 'text-anchor': 'middle' }); tx.textContent = (m + 1) + '月'; svg.appendChild(tx);
+    }
+    var ends = [];
+    data.forEach(function (s) {
+      var d = '', pen = false, last = -1;
+      s.v.forEach(function (n, i) {
+        if (n == null) { pen = false; return; }
+        d += (pen ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(n).toFixed(1); pen = true; last = i;
+      });
+      svg.appendChild(sv('path', { d: d, class: 'ln', stroke: color(s.y) }));
+      s.v.forEach(function (n, i) { if (n != null) svg.appendChild(sv('circle', { cx: X(i), cy: Y(n), r: 4, class: 'mk', fill: color(s.y) })); });
+      if (last >= 0) ends.push({ y: s.y, x: X(last), py: Y(s.v[last]) });
+    });
+    // direct labels at line ends, nudged apart so they never overlap
+    ends.sort(function (a, b) { return a.py - b.py; });
+    for (var k = 1; k < ends.length; k++) if (ends[k].py - ends[k - 1].py < 13) ends[k].py = ends[k - 1].py + 13;
+    ends.forEach(function (e) {
+      var lt = sv('text', { x: e.x + 8, y: e.py + 4, class: 'dl' }); lt.textContent = e.y + ' 年'; svg.appendChild(lt);
+    });
+    var hair = sv('line', { y1: Tp, y2: Tp + ph, class: 'hair', visibility: 'hidden' });
+    svg.appendChild(hair);
+    var hit = sv('rect', { x: L - 10, y: Tp, width: pw + 20, height: ph, fill: 'transparent', tabindex: '0', 'aria-label': '移動游標或用左右鍵查看各月份數字' });
+    svg.appendChild(hit);
+    var wrap = h('div', { class: 'lwrap' }), tip = h('div', { class: 'ltip hidden', role: 'status' });
+    var legend = h('div', { class: 'clegend' });
+    data.forEach(function (s) { legend.appendChild(h('span', null, h('i', { style: 'background:' + color(s.y) }), s.y + ' 年')); });
+    wrap.appendChild(svg); wrap.appendChild(tip);
+    box.appendChild(legend); box.appendChild(wrap);
+    var cur = -1;
+    function show(i) {
+      cur = Math.max(0, Math.min(11, i));
+      hair.setAttribute('x1', X(cur)); hair.setAttribute('x2', X(cur)); hair.setAttribute('visibility', 'visible');
+      tip.textContent = '';
+      tip.appendChild(h('b', null, (cur + 1) + ' 月'));
+      data.slice().reverse().forEach(function (s) {
+        tip.appendChild(h('div', null, h('i', { style: 'background:' + color(s.y) }), s.y + ' 年：' + (s.v[cur] == null ? '—' : s.v[cur] + ' 隻')));
+      });
+      tip.classList.remove('hidden');
+      var px = X(cur) / W * wrap.clientWidth;
+      tip.style.left = Math.min(Math.max(0, px + 10), Math.max(0, wrap.clientWidth - tip.offsetWidth)) + 'px';
+      if (px + 10 + tip.offsetWidth > wrap.clientWidth && px - 10 - tip.offsetWidth > 0) tip.style.left = (px - 10 - tip.offsetWidth) + 'px';
+    }
+    function hide() { cur = -1; hair.setAttribute('visibility', 'hidden'); tip.classList.add('hidden'); }
+    hit.addEventListener('pointermove', function (e) {
+      var r = svg.getBoundingClientRect(); if (!r.width) return;
+      show(Math.round(((e.clientX - r.left) / r.width * W - L) / pw * 11));
+    });
+    hit.addEventListener('pointerleave', hide);
+    hit.addEventListener('blur', hide);
+    hit.addEventListener('focus', function () { show(cur < 0 ? monthNow - 1 : cur); });
+    hit.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); show((cur < 0 ? monthNow - 1 : cur) + (e.key === 'ArrowLeft' ? -1 : 1)); }
+    });
+    // table view
+    var tbl = h('table', { class: 'ltable' }), hr = h('tr', null, h('th', null, '年度'));
+    for (var mm = 1; mm <= 12; mm++) hr.appendChild(h('th', null, mm + '月'));
+    hr.appendChild(h('th', null, '合計'));
+    tbl.appendChild(hr);
+    data.slice().reverse().forEach(function (s) {
+      var tr = h('tr', null, h('th', null, s.y + ' 年')), sum = 0;
+      s.v.forEach(function (n) { sum += n || 0; tr.appendChild(h('td', null, n == null ? '—' : String(n))); });
+      tr.appendChild(h('td', null, String(sum)));
+      tbl.appendChild(tr);
+    });
+    box.appendChild(h('details', { class: 'ltd' }, h('summary', null, '表格檢視'), h('div', { class: 'ltscroll' }, tbl)));
+  }
 
   /* ---------- GET (new trapping record) ----------
    * Same flow as the GET Google Form: the request goes to the GRS project (app_get_api.js),
