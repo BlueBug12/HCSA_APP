@@ -360,6 +360,7 @@
     </div>
     <div class="sec">
       <h3>貓 <span class="sub" id="aCatCount"></span></h3>
+      <div class="note">每隻貓需附 1 張籠內照（照片會自動壓縮後上傳）；一次最多 10 隻。</div>
       <div id="aCats"></div>
       <button id="aAddCat">＋ 再加一隻</button>
     </div>
@@ -395,6 +396,7 @@
     </div>
     <div class="sec">
       <h3>照片或影片（選填，二擇一）</h3>
+      <div class="note" id="tLimit">檔案上限：照片最多 5 張，每張會自動壓縮後上傳；影片只能 1 部，檔案最大 25 MB，超過請先剪短或壓縮。</div>
       <div class="chips" id="tMode">
         <button class="chip on" data-mode="photo" aria-pressed="true">照片（最多 5 張）</button>
         <button class="chip" data-mode="video" aria-pressed="false">影片（最大 25 MB）</button>
@@ -1653,9 +1655,10 @@
         if (fi.files.length > files.length) toast('照片最多 ' + TRACK_MAX_PHOTOS + ' 張，多的已略過');
         files.forEach(function (f) { shrinkImage(f, function (ph) { if (T && T.photos.length < TRACK_MAX_PHOTOS) { T.photos.push(ph); T.dirty = true; renderTrack(); } }); });
       };
-      box.appendChild(h('div', { class: 'photo' }, h('div', { class: 'box pbox' }, '＋ 照片', fi)));
+      box.appendChild(h('div', { class: 'photo' }, h('div', { class: 'box pbox' }, '＋ 照片（還可加 ' + (TRACK_MAX_PHOTOS - T.photos.length) + ' 張）', fi)));
     }
-    $('tVideoInfo').textContent = T.video ? T.video.name + '（' + (T.video.size / 1048576).toFixed(1) + ' MB）' : '';
+    $('tVideoInfo').textContent = T.video ? '已選擇：' + T.video.name + '（' + (T.video.size / 1048576).toFixed(1) + ' MB / 上限 ' + TRACK_MAX_VIDEO_MB + ' MB）'
+      : '尚未選擇影片（檔案上限 ' + TRACK_MAX_VIDEO_MB + ' MB）';
   }
   function openTrack(s, row) {
     var cat = String(key(s, row));
@@ -1692,7 +1695,7 @@
     if (!f) { T.video = null; return renderTrack(); }
     if (f.size > TRACK_MAX_VIDEO_MB * 1048576) {
       $('tVideo').value = ''; T.video = null; renderTrack();
-      return tErr('影片超過 ' + TRACK_MAX_VIDEO_MB + ' MB，請先剪短或壓縮後再上傳。');
+      return tErr('這部影片有 ' + (f.size / 1048576).toFixed(1) + ' MB，超過上限 ' + TRACK_MAX_VIDEO_MB + ' MB，請先剪短或壓縮後再上傳。');
     }
     tErr('');
     var reader = new FileReader();
