@@ -949,7 +949,7 @@
    */
   var AREA_URL = 'data/hsinchu_villages.geojson';
   var AREA_TOWNS = ['東區', '北區', '香山區'];
-  var AREA_COLORS = { '東區': '#257de0', '北區': '#00b894', '香山區': '#6a4ce2' };   // validated categorical slots 1, 3, 7 (orange skipped: it is the pin color)
+  var AREA_COLORS = { '東區': '#f2a600', '北區': '#257de0', '香山區': '#ee7fac' };   // validated categorical slots 4, 1, 5: far-apart hues, none near the brown-orange pins
   var AREA = { p: null, fc: null, list: [], cache: {}, distLayer: null, villLayer: null, src: '' };
   var LAYERS = { dist: true, vill: true };
   function areaLabel(v) { return v.village || '（未編定村里）'; }
@@ -1008,7 +1008,7 @@
         AREA.list.forEach(function (v) { if (v.town === t) coords = coords.concat(v.polys); });
         if (!coords.length) return;
         var lyr = L.geoJSON({ type: 'Feature', geometry: { type: 'MultiPolygon', coordinates: coords } }, {
-          interactive: false, style: { stroke: false, fillColor: AREA_COLORS[t], fillOpacity: 0.16 }
+          interactive: false, style: { stroke: false, fillColor: AREA_COLORS[t], fillOpacity: 0.2 }
         });
         lyr.bindTooltip(t, { permanent: true, direction: 'center', className: 'dlabel', interactive: false });
         AREA.distLayer.addLayer(lyr);
