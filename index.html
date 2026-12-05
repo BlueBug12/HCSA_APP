@@ -205,6 +205,10 @@
   .bar .bn { text-align: right; font-variant-numeric: tabular-nums; }
   .bar:hover .bf { filter: brightness(1.15); }
   .sth3 { font-size: 15px; margin: 18px 0 8px; }
+  .tphotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .tphotos .photo .box { aspect-ratio: 1; }
+  #tVideoBox input[type=file] { padding: 6px; }
+  #tDoneInfo { white-space: pre-line; }
   #zoom { position: fixed; inset: 0; background: rgba(0, 0, 0, .9); z-index: 50; display: grid; place-items: center; }
   #zoom img { max-width: 100vw; max-height: 100dvh; object-fit: contain; }
   #toast {
@@ -300,6 +304,7 @@
 <dialog id="dlg">
   <div class="dhead">
     <h2 id="dTitle"></h2>
+    <button id="trackBtn" class="hidden">紮後追蹤</button>
     <button id="editBtn" class="hidden">編輯</button>
     <button id="cancelBtn" class="hidden">取消</button>
     <button id="saveBtn" class="primary hidden">儲存</button>
@@ -373,6 +378,41 @@
       <button id="aAgainBtn">同一地點再新增一筆</button>
       <button id="aDoneBtn" class="primary">完成</button>
     </div>
+  </div>
+</dialog>
+<dialog id="trackDlg">
+  <div class="dhead">
+    <h2 id="tTitle">紮後追蹤</h2>
+    <button id="tCancel">取消</button>
+    <button id="tSubmit" class="primary">送出</button>
+  </div>
+  <div class="dbody" id="tForm">
+    <div class="aerr hidden" id="tErr" role="alert"></div>
+    <div class="sec">
+      <div class="fields">
+        <div class="f req"><label for="tDate">追蹤日期</label><input id="tDate" type="date"></div>
+      </div>
+    </div>
+    <div class="sec">
+      <h3>照片或影片（選填，二擇一）</h3>
+      <div class="chips" id="tMode">
+        <button class="chip on" data-mode="photo" aria-pressed="true">照片（最多 5 張）</button>
+        <button class="chip" data-mode="video" aria-pressed="false">影片（最大 25 MB）</button>
+      </div>
+      <div class="tphotos" id="tPhotos"></div>
+      <div id="tVideoBox" class="hidden">
+        <input id="tVideo" type="file" accept="video/*" aria-label="選擇追蹤影片">
+        <div class="sub" id="tVideoInfo"></div>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="f wide"><label for="tRemark">備註</label><textarea id="tRemark" rows="3" placeholder="例如：耳剪清楚、精神良好、傷口癒合"></textarea></div>
+    </div>
+  </div>
+  <div class="dbody hidden" id="tDone">
+    <h3>已送出紮後追蹤</h3>
+    <div class="sub" id="tDoneInfo"></div>
+    <div class="arow" style="margin-top:16px"><button id="tDoneBtn" class="primary">完成</button></div>
   </div>
 </dialog>
 <div id="zoom" class="hidden"><img alt="放大照片"></div>
@@ -468,6 +508,7 @@
   function showLogin(msg) {
     if ($('dlg').open) $('dlg').close();
     if ($('addDlg').open) { A = null; $('addDlg').close(); }
+    if ($('trackDlg').open) { T = null; $('trackDlg').close(); }
     $('app').classList.add('hidden'); $('loading').classList.add('hidden');
     $('login').classList.remove('hidden');
     $('step1').classList.remove('hidden'); $('step2').classList.add('hidden');
@@ -759,6 +800,7 @@
     var s = S.open.s, row = S.open.row, box = $('fields');
     $('dTitle').textContent = '貓號 ' + (key(s, row) || '—');
     $('editBtn').classList.toggle('hidden', S.editing || !S.user.canEdit || !key(s, row));
+    $('trackBtn').classList.toggle('hidden', S.editing || !S.user.canAdd || !/^\d{3}[12]\d{4}$/.test(String(key(s, row) || '')));
     $('saveBtn').classList.toggle('hidden', !S.editing);
     $('cancelBtn').classList.toggle('hidden', !S.editing);
     renderMap(val(s, row, '座標'));
@@ -1402,7 +1444,7 @@
     $('aAddCat').textContent = A.cats.length >= MAX_CATS ? '一次最多 ' + MAX_CATS + ' 隻' : '＋ 再加一隻';
   }
   /* Resize to a 1600-pixel maximum side before upload to save bandwidth and stay under request size limits */
-  function shrink(file, cat) {
+  function shrinkImage(file, done) {
     var url = URL.createObjectURL(file), img = new Image();
     img.onload = function () {
       var sc = Math.min(1, 1600 / Math.max(img.width, img.height));
@@ -1411,10 +1453,13 @@
       cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
       var data = cv.toDataURL('image/jpeg', 0.82);
       URL.revokeObjectURL(url);
-      if (A) { cat.photo = { url: data, mime: 'image/jpeg', data: data.split(',')[1] }; A.dirty = true; renderCats(); }
+      done({ url: data, mime: 'image/jpeg', data: data.split(',')[1] });
     };
     img.onerror = function () { URL.revokeObjectURL(url); toast('這個檔案無法讀取，請改選 JPG 或 PNG 照片'); };
     img.src = url;
+  }
+  function shrink(file, cat) {
+    shrinkImage(file, function (ph) { if (A) { cat.photo = ph; A.dirty = true; renderCats(); } });
   }
 
   function renderReport() {
@@ -1581,6 +1626,112 @@
   };
   $('aDoneBtn').onclick = function () { closeAdd(true); };
   $('aAgainBtn').onclick = function () { var base = A; openAdd(base); };
+
+  /* ---------- Post-surgery tracking (same flow as the tracking Google Form, via GRS submitTrack) ---------- */
+  var T = null, TRACK_MAX_PHOTOS = 5, TRACK_MAX_VIDEO_MB = 25;
+  function tErr(t) { $('tErr').textContent = t || ''; $('tErr').classList.toggle('hidden', !t); if (t) $('tErr').scrollIntoView({ block: 'nearest' }); }
+  function todayStr() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function renderTrack() {
+    $('tForm').classList.toggle('hidden', !!T.done); $('tDone').classList.toggle('hidden', !T.done);
+    $('tSubmit').classList.toggle('hidden', !!T.done); $('tCancel').textContent = T.done ? '關閉' : '取消';
+    Array.prototype.forEach.call($('tMode').children, function (b) {
+      var on = b.getAttribute('data-mode') === T.mode;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    $('tPhotos').classList.toggle('hidden', T.mode !== 'photo');
+    $('tVideoBox').classList.toggle('hidden', T.mode !== 'video');
+    var box = $('tPhotos'); box.textContent = '';
+    T.photos.forEach(function (ph, i) {
+      box.appendChild(h('div', { class: 'photo' }, h('div', { class: 'box pbox' },
+        h('img', { src: ph.url, alt: '追蹤照片 ' + (i + 1) }),
+        h('button', { class: 'rm', 'aria-label': '移除追蹤照片 ' + (i + 1), onclick: function () { T.photos.splice(i, 1); renderTrack(); } }, '✕'))));
+    });
+    if (T.photos.length < TRACK_MAX_PHOTOS) {
+      var fi = h('input', { type: 'file', accept: 'image/*', multiple: true, 'aria-label': '選擇追蹤照片' });
+      fi.onchange = function () {
+        var files = Array.prototype.slice.call(fi.files, 0, TRACK_MAX_PHOTOS - T.photos.length);
+        if (fi.files.length > files.length) toast('照片最多 ' + TRACK_MAX_PHOTOS + ' 張，多的已略過');
+        files.forEach(function (f) { shrinkImage(f, function (ph) { if (T && T.photos.length < TRACK_MAX_PHOTOS) { T.photos.push(ph); T.dirty = true; renderTrack(); } }); });
+      };
+      box.appendChild(h('div', { class: 'photo' }, h('div', { class: 'box pbox' }, '＋ 照片', fi)));
+    }
+    $('tVideoInfo').textContent = T.video ? T.video.name + '（' + (T.video.size / 1048576).toFixed(1) + ' MB）' : '';
+  }
+  function openTrack(s, row) {
+    var cat = String(key(s, row));
+    T = { s: s, row: row, cat: cat, sid: uid(), mode: 'photo', photos: [], video: null, done: null, dirty: false };
+    $('tTitle').textContent = '紮後追蹤 ' + cat;
+    $('tDate').value = todayStr(); $('tDate').max = todayStr();
+    $('tRemark').value = ''; $('tVideo').value = '';
+    tErr('');
+    renderTrack();
+    $('trackDlg').showModal(); $('trackDlg').scrollTop = 0;
+  }
+  function closeTrack(force) {
+    if (!force && T && !T.done && (T.dirty || $('tRemark').value.trim()) && !confirm('尚未送出，確定要放棄這筆追蹤紀錄嗎？')) return;
+    T = null;
+    if ($('trackDlg').open) $('trackDlg').close();
+  }
+  $('trackBtn').onclick = function () { if (S.open) openTrack(S.open.s, S.open.row); };
+  $('tCancel').onclick = function () { closeTrack(false); };
+  $('tDoneBtn').onclick = function () { closeTrack(true); };
+  $('trackDlg').addEventListener('cancel', function (e) { e.preventDefault(); closeTrack(false); });
+  Array.prototype.forEach.call($('tMode').children, function (b) {
+    b.onclick = function () {
+      var mode = b.getAttribute('data-mode');
+      if (mode === T.mode) return;
+      if ((mode === 'video' && T.photos.length) || (mode === 'photo' && T.video)) {
+        if (!confirm('照片和影片只能擇一，切換會移除已選的' + (mode === 'video' ? '照片' : '影片') + '，確定嗎？')) return;
+      }
+      T.mode = mode; T.photos = []; T.video = null; $('tVideo').value = '';
+      renderTrack();
+    };
+  });
+  $('tVideo').onchange = function () {
+    var f = $('tVideo').files[0];
+    if (!f) { T.video = null; return renderTrack(); }
+    if (f.size > TRACK_MAX_VIDEO_MB * 1048576) {
+      $('tVideo').value = ''; T.video = null; renderTrack();
+      return tErr('影片超過 ' + TRACK_MAX_VIDEO_MB + ' MB，請先剪短或壓縮後再上傳。');
+    }
+    tErr('');
+    var reader = new FileReader();
+    reader.onload = function () {
+      if (!T) return;
+      var url = String(reader.result);
+      T.video = { name: f.name, size: f.size, mime: f.type || 'video/mp4', data: url.slice(url.indexOf(',') + 1) };
+      T.dirty = true; renderTrack();
+    };
+    reader.onerror = function () { tErr('影片讀取失敗，請重新選擇'); };
+    reader.readAsDataURL(f);
+  };
+  $('tSubmit').onclick = function () {
+    var date = $('tDate').value;
+    if (!date) return tErr('請填寫追蹤日期');
+    if (date > todayStr()) return tErr('追蹤日期不能是未來的日期');
+    if (T.mode === 'video' && $('tVideo').files[0] && !T.video) return tErr('影片還在讀取中，請稍候再按送出');
+    tErr('');
+    var payload = { submission_id: T.sid, cat_id: T.cat, date: date, remark: $('tRemark').value };
+    if (T.mode === 'photo' && T.photos.length) payload.photos = T.photos.map(function (p) { return { mime: p.mime, data: p.data }; });
+    if (T.mode === 'video' && T.video) payload.video = { mime: T.video.mime, data: T.video.data, name: T.video.name };
+    var cur = T;
+    $('tSubmit').disabled = true; $('tSubmit').textContent = payload.video ? '上傳影片中…' : '送出中…';
+    gcall('submitTrack', S.token, payload).then(function (r) {
+      $('tSubmit').disabled = false; $('tSubmit').textContent = '送出';
+      if (!r.ok) return T === cur ? tErr(r.msg) : toast(r.msg);
+      if (T !== cur) return toast('已送出 ' + r.cat_id + ' 的紮後追蹤');
+      T.done = r;
+      $('tDoneInfo').textContent = '貓號 ' + r.cat_id + '・追蹤日期 ' + r.date +
+        (r.written ? '' : '\n（TG 已通知，但寫入資料表時發生問題，請通知管理者檢查）');
+      renderTrack();
+      S.loadedAt = 0; refresh();
+    }).catch(function (e) {
+      $('tSubmit').disabled = false; $('tSubmit').textContent = '送出';
+      var m = String((e && e.message) || e);
+      if (m.indexOf('AUTH_REQUIRED') >= 0) return fail(e);
+      if (T === cur) tErr('送出失敗：' + m + '\n可以再按一次送出，不會重複建檔。');
+    });
+  };
 
   /* ---------- Startup ---------- */
   S.token = stored();
