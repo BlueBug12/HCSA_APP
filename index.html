@@ -209,6 +209,22 @@
   .tphotos .photo .box { aspect-ratio: 1; }
   #tVideoBox input[type=file] { padding: 6px; }
   #tDoneInfo { white-space: pre-line; }
+  /* Hsinchu City boundaries */
+  .dlabel { background: transparent; border: 0; box-shadow: none; font: 700 15px/1.2 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+            color: #24211c; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; padding: 0; }
+  .vlabel { display: none; background: transparent; border: 0; box-shadow: none; font: 11px/1.2 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+            color: #3a3631; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff; padding: 0; white-space: nowrap; }
+  .show-vlabels .vlabel { display: block; }
+  .dlabel::before, .vlabel::before { display: none; }
+  .mg.layers { display: grid; gap: 2px; }
+  .mg.layers .lgt { font-weight: 700; font-size: 13px; }
+  .mg.layers label { display: flex; align-items: center; padding: 3px 0; font-size: 13px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .legend i, .town .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; opacity: .75; }
+  .mg .src { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .town { padding: 2px 0 2px 4px; }
+  .town summary label { display: inline-flex; align-items: center; padding: 3px 0; }
+  .town .opts { padding-left: 22px; }
   #zoom { position: fixed; inset: 0; background: rgba(0, 0, 0, .9); z-index: 50; display: grid; place-items: center; }
   #zoom img { max-width: 100vw; max-height: 100dvh; object-fit: contain; }
   #toast {
@@ -434,7 +450,7 @@
   var LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/';   // Map component (OpenStreetMap tiles)
   // Checked filters on the map tab: has splits records by whether the selected field is filled
   var MAP_GROUPS = [
-    { key: '@sheet', label: '資料分頁' }, { key: '@year', label: '年份（民國）' }, { key: '月份' }, { key: '性別' }, { key: '鄉鎮市區' }, { key: '花色' },
+    { key: '@sheet', label: '資料分頁' }, { key: '@year', label: '年份（民國）' }, { key: '@hcarea', label: '新竹市 區／里（依邊界）' }, { key: '月份' }, { key: '性別' }, { key: '鄉鎮市區' }, { key: '花色' },
     { key: '追蹤時間', label: '紮後追蹤', has: ['已追蹤', '尚未追蹤'] },
     { key: '哺乳', has: ['哺乳中', '無'] }, { key: '引產', has: ['有引產', '無'] }
   ];
@@ -858,6 +874,7 @@
   function groupVal(g, s, r) {
     if (g.key === '@sheet') return s.name;
     if (g.key === '@year') return yearOf(s, r);
+    if (g.key === '@hcarea') return areaKeyAt(parseLL(val(s, r, '座標')));
     var v = val(s, r, g.key);
     return g.has ? g.has[v !== '' ? 0 : 1] : v;
   }
@@ -877,7 +894,9 @@
     box.appendChild(h('div', { class: 'mfbar' },
       h('button', { onclick: function () { S.mf = {}; buildMapFilters(); drawMarkers(); } }, '清除篩選'),
       h('button', { onclick: function () { if (S.map && S.pts.length) S.map.fitBounds(S.pts, { padding: [30, 30], maxZoom: 16 }); } }, '顯示全部範圍')));
+    buildLayerControls(box);
     MAP_GROUPS.forEach(function (g) {
+      if (g.key === '@hcarea') return buildAreaFilter(box, g);
       var opts = groupOpts(g);
       if (!opts.length) return;
       var sel = S.mf[g.key] || (S.mf[g.key] = {});
@@ -915,8 +934,168 @@
       }
       S.map.invalidateSize();
       drawMarkers();
+      loadAreas().then(function () {
+        if (S.view !== 'map') return;
+        drawAreaLayers();
+        if (!$('mf').querySelector('.town')) buildMapFilters();   // replace the "loading" placeholder
+        drawMarkers();
+      }).catch(function (e) { toast(String((e && e.message) || e)); });
     }).catch(fail);
   }
+  /* ---------- Hsinchu City district / village boundaries (map tab) ----------
+   * data/hsinchu_villages.geojson is converted from the MOI National Land Surveying and Mapping Center
+   * village boundary dataset (政府資料開放授權條款). A district layer is the union of its villages drawn
+   * as one path, so district and village edges always line up.
+   */
+  var AREA_URL = 'data/hsinchu_villages.geojson';
+  var AREA_TOWNS = ['東區', '北區', '香山區'];
+  var AREA_COLORS = { '東區': '#257de0', '北區': '#00b894', '香山區': '#6a4ce2' };   // validated categorical slots 1, 3, 7 (orange skipped: it is the pin color)
+  var AREA = { p: null, fc: null, list: [], cache: {}, distLayer: null, villLayer: null, src: '' };
+  var LAYERS = { dist: true, vill: true };
+  function areaLabel(v) { return v.village || '（未編定村里）'; }
+  function loadAreas() {
+    if (AREA.p) return AREA.p;
+    AREA.p = fetch(AREA_URL).then(function (r) {
+      if (!r.ok) throw new Error('邊界資料載入失敗（' + r.status + '）');
+      return r.json();
+    }).then(function (fc) {
+      AREA.fc = fc; AREA.src = fc.source || '';
+      AREA.list = fc.features.map(function (f) {
+        var polys = f.geometry.coordinates, b = [180, 90, -180, -90];
+        polys.forEach(function (poly) { poly[0].forEach(function (c) {
+          if (c[0] < b[0]) b[0] = c[0]; if (c[1] < b[1]) b[1] = c[1]; if (c[0] > b[2]) b[2] = c[0]; if (c[1] > b[3]) b[3] = c[1];
+        }); });
+        return { town: f.properties.town, village: f.properties.village, key: f.properties.town + '|' + f.properties.village, polys: polys, bbox: b };
+      });
+      return AREA;
+    }).catch(function (e) { AREA.p = null; throw e; });
+    return AREA.p;
+  }
+  function inRing(x, y, ring) {
+    var inside = false;
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      var xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+  /* Village key ("區|里") containing the coordinates, '' if outside Hsinchu City; cached per coordinate */
+  function areaKeyAt(ll) {
+    if (!ll || !AREA.list.length) return '';
+    var ck = ll[0].toFixed(6) + ',' + ll[1].toFixed(6);
+    if (ck in AREA.cache) return AREA.cache[ck];
+    var x = ll[1], y = ll[0], hit = '';
+    for (var i = 0; i < AREA.list.length && !hit; i++) {
+      var v = AREA.list[i], b = v.bbox;
+      if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue;
+      for (var p = 0; p < v.polys.length; p++) {
+        var poly = v.polys[p];
+        if (!inRing(x, y, poly[0])) continue;
+        var inHole = false;
+        for (var hIdx = 1; hIdx < poly.length; hIdx++) if (inRing(x, y, poly[hIdx])) { inHole = true; break; }
+        if (!inHole) { hit = v.key; break; }
+      }
+    }
+    AREA.cache[ck] = hit;
+    return hit;
+  }
+  function drawAreaLayers() {
+    if (!S.map || !AREA.fc) return;
+    if (!AREA.distLayer) {
+      AREA.distLayer = L.layerGroup();
+      AREA_TOWNS.forEach(function (t) {
+        var coords = [];
+        AREA.list.forEach(function (v) { if (v.town === t) coords = coords.concat(v.polys); });
+        if (!coords.length) return;
+        var lyr = L.geoJSON({ type: 'Feature', geometry: { type: 'MultiPolygon', coordinates: coords } }, {
+          interactive: false, style: { stroke: false, fillColor: AREA_COLORS[t], fillOpacity: 0.16 }
+        });
+        lyr.bindTooltip(t, { permanent: true, direction: 'center', className: 'dlabel', interactive: false });
+        AREA.distLayer.addLayer(lyr);
+      });
+      AREA.villLayer = L.geoJSON(AREA.fc, {
+        interactive: false,
+        style: { color: '#4a4a4a', weight: 1.2, opacity: 0.8, dashArray: '5 5', fill: false },
+        onEachFeature: function (f, lyr) {
+          if (f.properties.village) lyr.bindTooltip(f.properties.village, { permanent: true, direction: 'center', className: 'vlabel', interactive: false });
+        }
+      });
+      S.map.on('zoomend', updateVillageLabels);
+    }
+    [[AREA.distLayer, LAYERS.dist], [AREA.villLayer, LAYERS.vill]].forEach(function (p) {
+      if (p[1] && !S.map.hasLayer(p[0])) p[0].addTo(S.map);
+      if (!p[1] && S.map.hasLayer(p[0])) S.map.removeLayer(p[0]);
+    });
+    updateVillageLabels();
+  }
+  /* Village names only from zoom 14 up, otherwise 122 labels overlap */
+  function updateVillageLabels() {
+    if (S.map) S.map.getContainer().classList.toggle('show-vlabels', S.map.getZoom() >= 14);
+  }
+  function buildLayerControls(box) {
+    var wrap = h('div', { class: 'mg layers' }, h('div', { class: 'lgt' }, '圖層'));
+    [['dist', '新竹市區範圍（半透明）'], ['vill', '新竹市里界與里名（虛線，放大後顯示里名）']].forEach(function (p) {
+      var cb = h('input', { type: 'checkbox' });
+      cb.checked = LAYERS[p[0]];
+      cb.onchange = function () { LAYERS[p[0]] = cb.checked; drawAreaLayers(); };
+      wrap.appendChild(h('label', null, cb, p[1]));
+    });
+    var legend = h('div', { class: 'legend' });
+    AREA_TOWNS.forEach(function (t) { legend.appendChild(h('span', null, h('i', { style: 'background:' + AREA_COLORS[t] }), t)); });
+    wrap.appendChild(legend);
+    if (AREA.src) wrap.appendChild(h('div', { class: 'src' }, '邊界資料：' + AREA.src.replace(/\s+\S+$/, '')));
+    box.appendChild(wrap);
+  }
+  /* Filter by district / village (Hsinchu City), decided by which boundary the coordinates fall in */
+  function buildAreaFilter(box, g) {
+    var sel = S.mf[g.key] || (S.mf[g.key] = {});
+    var d = h('details', { class: 'mg' });
+    var badge = h('span', { class: 'badge' });
+    d.appendChild(h('summary', null, h('span', null, g.label), badge));
+    d.open = !!S.mfOpen[g.key];
+    d.addEventListener('toggle', function () { S.mfOpen[g.key] = d.open; });
+    box.appendChild(d);
+    if (!AREA.list.length) { d.appendChild(h('div', { class: 'sub' }, '邊界資料載入中…')); badge.textContent = '全部'; return; }
+    var valid = {};
+    AREA.list.forEach(function (v) { valid[v.key] = 1; });
+    Object.keys(sel).forEach(function (k) { if (!valid[k]) delete sel[k]; });
+    function upd() {
+      var n = Object.keys(sel).length;
+      badge.textContent = n ? '已選 ' + n + ' 里' : '全部';
+    }
+    AREA_TOWNS.forEach(function (t) {
+      var vs = AREA.list.filter(function (v) { return v.town === t; })
+        .sort(function (a, b) { return !a.village ? 1 : !b.village ? -1 : a.village.localeCompare(b.village, 'zh-Hant'); });
+      var tcb = h('input', { type: 'checkbox', 'aria-label': '整個' + t });
+      var vcbs = [];
+      function syncTown() {
+        var on = vs.filter(function (v) { return sel[v.key]; }).length;
+        tcb.checked = on === vs.length; tcb.indeterminate = on > 0 && on < vs.length;
+      }
+      tcb.onchange = function () {
+        vs.forEach(function (v, i) { if (tcb.checked) sel[v.key] = true; else delete sel[v.key]; vcbs[i].checked = tcb.checked; });
+        syncTown(); upd(); drawMarkers();
+      };
+      var td = h('details', { class: 'town' });
+      td.open = !!S.mfOpen['@town:' + t];
+      td.addEventListener('toggle', function () { S.mfOpen['@town:' + t] = td.open; });
+      td.appendChild(h('summary', null, h('label', { onclick: function (e) { e.stopPropagation(); } }, tcb,
+        h('i', { class: 'sw', style: 'background:' + AREA_COLORS[t] }), t), h('span', { class: 'badge' }, vs.length + ' 里')));
+      var list = h('div', { class: 'opts' });
+      vs.forEach(function (v) {
+        var cb = h('input', { type: 'checkbox' });
+        cb.checked = !!sel[v.key];
+        cb.onchange = function () { if (cb.checked) sel[v.key] = true; else delete sel[v.key]; syncTown(); upd(); drawMarkers(); };
+        vcbs.push(cb);
+        list.appendChild(h('label', null, cb, areaLabel(v)));
+      });
+      td.appendChild(list);
+      d.appendChild(td);
+      syncTown();
+    });
+    upd();
+  }
+
   /* Cats at the same coordinates share one marker whose number indicates the cat count; select the marker to list cats at that location, then select one for details */
   function drawMarkers() {
     if (!S.map || !window.L) return;
