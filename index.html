@@ -1796,12 +1796,11 @@
       svg.appendChild(el); legend.appendChild(row);
       a0 = a1;
     });
-    var ct = sv('text', { x: C, y: C + 4, class: 'pct', 'text-anchor': 'middle' });
+    var ct = sv('text', { x: C, y: C + 9, class: 'pct', 'text-anchor': 'middle' });
     var tn = sv('tspan', {}); tn.textContent = total;
     var tu = sv('tspan', { class: 'pu', dx: '3' }); tu.textContent = unit;
     ct.appendChild(tn); ct.appendChild(tu);
-    var cs = sv('text', { x: C, y: C + 22, class: 'ax', 'text-anchor': 'middle' }); cs.textContent = '合計';
-    svg.appendChild(ct); svg.appendChild(cs);
+    svg.appendChild(ct);
     var pbox = h('div', { class: 'pbox2' }); pbox.appendChild(svg); pbox.appendChild(tip);
     wrap.appendChild(pbox); wrap.appendChild(legend);
     box.appendChild(wrap);
