@@ -267,6 +267,10 @@
   #trackBtn.muted { color: var(--muted); border-style: dashed; }
   .bar:hover .bf { filter: brightness(1.15); }
   .sth3 { font-size: 15px; margin: 18px 0 8px; }
+  .stf { display: grid; gap: 8px; margin-bottom: 10px; }
+  .stfrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stfrow input { grid-column: 1 / -1; }
+  @media (min-width: 720px) { .stfrow { grid-template-columns: 160px 140px 1fr; } .stfrow input { grid-column: auto; } }
   .bar { grid-template-columns: minmax(64px, 38%) 1fr 52px; }
   .phead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
   .phead h3 { margin: 0; }
@@ -418,7 +422,15 @@
           <section class="panel"><h3>常去的地點</h3><div class="bars" id="stPlaces"></div></section>
           <section class="panel"><h3>最常一起出勤的夥伴</h3><div class="bars" id="stPartners"></div></section>
         </div>
-        <h3 class="sth3">最近的紀錄 <span class="sub" id="stRecentInfo"></span></h3>
+        <h3 class="sth3">我的紀錄 <span class="sub" id="stRecentInfo"></span></h3>
+        <div class="stf" id="stFilters">
+          <div class="chips" id="stStatus2" role="group" aria-label="狀態"></div>
+          <div class="stfrow">
+            <select id="stSheet" aria-label="資料分頁"></select>
+            <select id="stSex" aria-label="性別"><option value="">性別：全部</option><option value="公">公</option><option value="母">母</option></select>
+            <input id="stQ" type="search" placeholder="搜尋貓號、地址、花色…" aria-label="搜尋我的紀錄">
+          </div>
+        </div>
         <div class="grid" id="stRecent"></div>
         <button class="more hidden" id="stMoreBtn">看更早的紀錄</button>
       </div>
@@ -1004,14 +1016,14 @@
     $('dlg').scrollTop = 0;
     loadPhotos(s, row);
   }
-  /* Detail fields are grouped; columns not listed here go to 其他 so nothing is ever hidden */
+  /* Detail fields are grouped; only the columns listed here are shown */
   var DETAIL_SECTIONS = [
-    ['基本資料', ['貓號', '晶片號碼', '花色', '性別', '月份', '民眾通報編號']],
-    ['捕捉', ['get日', 'get時間', 'get天氣', 'get氣溫', '捕捉者', '填表志工', 'get備註']],
+    ['地點', ['鄉鎮市區', '村里', '地址', '位置備註', '座標']],
+    ['基本資料', ['貓號', '花色', '性別', '月份', '民眾通報編號']],
+    ['捕捉', ['get日', 'get時間', 'get天氣', 'get氣溫', '捕捉者', 'get備註']],
     ['手術', ['紮日', '哺乳', '引產', '其他備註']],
     ['回置', ['R日', 'R時間', 'R天氣', 'R氣溫', '回置者', 'R備註']],
-    ['紮後追蹤', ['追蹤時間']],
-    ['地點', ['鄉鎮市區', '村里', '地址', '位置備註', '座標']]
+    ['紮後追蹤', ['追蹤時間']]
   ];
   function renderDetail() {
     var s = S.open.s, row = S.open.row, box = $('fields');
@@ -1036,13 +1048,14 @@
     box.textContent = '';
     var secs = {}, secOf = {};
     DETAIL_SECTIONS.forEach(function (d) { d[1].forEach(function (n) { secOf[n] = d[0]; }); });
-    DETAIL_SECTIONS.concat([['其他', []]]).forEach(function (d) {
+    DETAIL_SECTIONS.forEach(function (d) {
       var grid = h('div', { class: 'fields' });
       secs[d[0]] = grid;
       box.appendChild(h('section', { class: 'dsec', 'data-sec': d[0] }, h('h3', null, d[0]), grid));
     });
     s.cols.forEach(function (c, n) {
-      var v = row[n + 2], wide = /備註|地址/.test(c.name), body, grid = secs[secOf[c.name] || '其他'];
+      var v = row[n + 2], wide = /備註|地址/.test(c.name), body, grid = secs[secOf[c.name]];
+      if (!grid) return;
       if (S.editing && n !== s.keyIdx) {
         var fid = 'f' + n;
         if (/備註/.test(c.name)) body = h('textarea', { id: fid, rows: 2, 'data-n': n });
@@ -1567,7 +1580,39 @@
   };
 
   /* ---------- My stats: cats where the signed-in volunteer is listed in 捕捉者 ---------- */
-  var ST = { me: null, loading: false, err: '', year: '', rows: [], shown: 12, shownKey: null };
+  var ST = { me: null, loading: false, err: '', year: '', rows: [], shown: 12, shownKey: null, ff: { st: '', sheet: '', sex: '', q: '' } };
+  // tracking needs a return first, so 待追蹤 = returned but not yet tracked
+  var ST_STATUS = [['', '全部'], ['todo', '待追蹤'], ['tracked', '已追蹤'], ['noret', '尚未回置'], ['noneut', '尚未結紮']];
+  function stMatch(it) {
+    var f = ST.ff, s = it.s, r = it.row, ret = isSet(val(s, r, 'R日')), trk = isSet(val(s, r, '追蹤時間'));
+    if (f.st === 'todo' && !(ret && !trk)) return false;
+    if (f.st === 'tracked' && !trk) return false;
+    if (f.st === 'noret' && ret) return false;
+    if (f.st === 'noneut' && isSet(val(s, r, '紮日'))) return false;
+    if (f.sheet && s.name !== f.sheet) return false;
+    if (f.sex && val(s, r, '性別') !== f.sex) return false;
+    if (f.q) {
+      var terms = f.q.toLowerCase().split(/\s+/).filter(Boolean), idx = indexOf(r);
+      for (var i = 0; i < terms.length; i++) if (idx.indexOf(terms[i]) < 0) return false;
+    }
+    return true;
+  }
+  function stFilterKey() { var f = ST.ff; return [ST.year, f.st, f.sheet, f.sex, f.q].join('|'); }
+  function renderStFilters() {
+    var box = $('stStatus2'); box.textContent = '';
+    ST_STATUS.forEach(function (p) {
+      var n = (ST.rows || []).filter(function (it) { var keep = ST.ff.st; ST.ff.st = p[0]; var m = stMatch(it); ST.ff.st = keep; return m; }).length;
+      box.appendChild(h('button', { class: 'chip' + (ST.ff.st === p[0] ? ' on' : ''), 'aria-pressed': ST.ff.st === p[0] ? 'true' : 'false',
+        onclick: function () { ST.ff.st = p[0]; renderMyRecent(); } }, p[1] + ' ' + n));
+    });
+    var ss = $('stSheet'), names = S.sheets.map(function (x) { return x.name; });
+    if (ST.ff.sheet && names.indexOf(ST.ff.sheet) < 0) ST.ff.sheet = '';
+    ss.textContent = '';
+    ss.appendChild(h('option', { value: '' }, '分頁：全部'));
+    names.forEach(function (n) { ss.appendChild(h('option', { value: n }, n)); });
+    ss.value = ST.ff.sheet; $('stSex').value = ST.ff.sex;
+    if ($('stQ').value !== ST.ff.q) $('stQ').value = ST.ff.q;
+  }
   function stStatus(t, err) { $('stStatus').textContent = t; $('stStatus').className = 'msg' + (err ? ' err' : ''); }
   // 捕捉者 is the form's checkbox list joined by commas; names may contain spaces, so never split on whitespace
   function splitNames(v) { return String(v || '').split(/[,，、]+/).map(function (n) { return n.trim(); }).filter(Boolean); }
@@ -1676,13 +1721,14 @@
       return splitNames(val(it.s, it.row, '捕捉者')).filter(function (n) { return n !== ST.me.nickname; });
     }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 6), '都是自己出勤');
     ST.rows = rows;
-    if (ST.shownKey !== ST.year) { ST.shownKey = ST.year; ST.shown = ST_PAGE; }
     renderMyRecent();
   }
   var ST_PAGE = 12;
   function renderMyRecent() {
-    var rows = ST.rows || [], rec = $('stRecent'); rec.textContent = '';
-    if (!rows.length) rec.appendChild(h('div', { class: 'empty' }, '這段期間沒有紀錄'));
+    if (ST.shownKey !== stFilterKey()) { ST.shownKey = stFilterKey(); ST.shown = ST_PAGE; }
+    renderStFilters();
+    var rows = (ST.rows || []).filter(stMatch), rec = $('stRecent'); rec.textContent = '';
+    if (!rows.length) rec.appendChild(h('div', { class: 'empty' }, (ST.rows || []).length ? '沒有符合篩選條件的紀錄' : '這段期間沒有紀錄'));
     rows.slice(0, ST.shown).forEach(function (it) { rec.appendChild(catCard(it.s, it.row)); });
     var left = rows.length - ST.shown;
     $('stMoreBtn').classList.toggle('hidden', left <= 0);
@@ -1691,6 +1737,9 @@
     pump();
   }
   $('stMoreBtn').onclick = function () { ST.shown += ST_PAGE; renderMyRecent(); };
+  $('stSheet').onchange = function () { ST.ff.sheet = $('stSheet').value; renderMyRecent(); };
+  $('stSex').onchange = function () { ST.ff.sex = $('stSex').value; renderMyRecent(); };
+  $('stQ').oninput = function () { ST.ff.q = $('stQ').value.trim(); renderMyRecent(); };
   $('stYear').onchange = function () { ST.year = $('stYear').value; renderStats(); };
 
   /* ---------- Team stats: precomputed daily by the backend (Stats.js), the app only reads the stored result ---------- */
