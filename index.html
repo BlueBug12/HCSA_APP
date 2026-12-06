@@ -262,9 +262,7 @@
   body.addonly #menuBtn, body.addonly #tabs, body.addonly .filters, body.addonly #count, body.addonly #refreshBtn { display: none !important; }
   body.addonly .top { justify-content: flex-end; }
   body.addonly .top > .who { display: block !important; }
-  .aov { max-width: 560px; margin: 24px auto; text-align: center; }
-  .aov h2 { margin: 0 0 8px; font-size: 20px; }
-  .aov p { line-height: 1.6; }
+  .aov { margin: 48px auto; text-align: center; }
   button.big { font-size: 18px; padding: 14px 28px; margin: 10px 0; }
   #trackBtn.muted { color: var(--muted); border-style: dashed; }
   .bar:hover .bf { filter: brightness(1.15); }
@@ -377,11 +375,8 @@
   </header>
   <main>
     <div id="addOnlyView" class="hidden">
-      <section class="panel aov">
-        <h2 id="aovHello">歡迎</h2>
-        <p>您的權限是<b>「抓貓志工」</b>：可以新增抓貓紀錄（GET），送出後的流程與 GET 表單相同。其他貓咪資料、地圖與戰績表不會顯示。</p>
+      <section class="aov">
         <button id="aovAdd" class="primary big">＋ 新增抓貓紀錄</button>
-        <p class="sub">需要瀏覽資料或填寫紮後追蹤，請聯絡管理者調整權限。</p>
       </section>
     </div>
     <div class="grid" id="grid"></div>
@@ -722,6 +717,8 @@
       S.cur = 0; S.f = {}; S.q = ''; $('q').value = '';
       $('loading').classList.add('hidden'); $('app').classList.remove('hidden');
       renderTabs(); showView();
+      // add-only users go straight to the trapping record form
+      if (!S.user.canView && !$('addDlg').open) $('addBtn').click();
     }).catch(fail);
   }
   function prep(d) {
@@ -735,8 +732,7 @@
     document.body.classList.toggle('addonly', !S.user.canView);
     $('addBtn').classList.toggle('hidden', !S.user.canAdd);
     $('whoName').textContent = (S.user.name || S.user.email) +
-      (S.user.canEdit ? '' : !S.user.canView ? '（抓貓志工）' : S.user.canAdd ? '（可新增）' : '（僅瀏覽）');
-    $('aovHello').textContent = '歡迎，' + (S.user.name || S.user.email);
+      (S.user.canEdit || !S.user.canView ? '' : S.user.canAdd ? '（可新增）' : '（僅瀏覽）');
   }
 
   /* Auto-refresh: reload the spreadsheet every REFRESH_MIN minutes; skip while editing or when the page is in the background, preserving the current tab, search, and filters */
