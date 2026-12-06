@@ -45,6 +45,27 @@
   }
   .top { display: flex; align-items: center; gap: 10px; }
   .tabs { display: flex; gap: 4px; flex: 1; overflow-x: auto; }
+  .menubtn { display: none; align-items: center; gap: 10px; flex: 1; min-width: 0; text-align: left; padding: 7px 12px; font-weight: 600; }
+  .menubtn #menuCur { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hb { display: inline-grid; gap: 4px; flex: 0 0 18px; }
+  .hb i { display: block; height: 2px; background: currentColor; border-radius: 2px; transition: transform .15s, opacity .15s; }
+  .menubtn[aria-expanded="true"] .hb i:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+  .menubtn[aria-expanded="true"] .hb i:nth-child(2) { opacity: 0; }
+  .menubtn[aria-expanded="true"] .hb i:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+  .tabs .mwho { display: none; }
+  @media (max-width: 720px) {
+    .menubtn { display: flex; }
+    .top > .who { display: none; }
+    .tabs { display: none; position: absolute; left: 0; right: 0; top: 100%; flex-direction: column; gap: 2px; padding: 8px 10px 12px;
+            background: var(--card); border-bottom: 1px solid var(--line); box-shadow: 0 10px 24px rgba(0,0,0,.14);
+            max-height: calc(100dvh - 70px); overflow-y: auto; z-index: 20; }
+    .tabs.open { display: flex; }
+    .tabs button { text-align: left; padding: 12px 14px; border-radius: 10px; font-size: 16px; }
+    .tabs .sep { height: 1px; background: var(--line); margin: 6px 4px; }
+    .tabs .mwho { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px 0; font-size: 14px; color: var(--muted); }
+    .tabs .mwho button { padding: 6px 14px; font-size: 14px; }
+  }
+  @media (min-width: 721px) { .tabs .sep { display: none; } }
   .tabs button { border: 0; background: transparent; padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
   .tabs button.on { background: var(--ink); color: #fff; }
   #refreshBtn { white-space: nowrap; padding: 6px 10px; }
@@ -64,10 +85,36 @@
   .cat {
     display: flex; gap: 12px; background: var(--card); border: 1px solid var(--line);
     border-radius: var(--radius); padding: 10px; text-align: left; width: 100%;
+    box-shadow: 0 1px 2px rgba(60, 45, 30, .05); transition: border-color .12s, box-shadow .12s, transform .12s;
   }
-  .cat:hover { border-color: var(--accent); }
+  .cat:hover { border-color: var(--accent); box-shadow: 0 4px 14px rgba(60, 45, 30, .10); transform: translateY(-1px); }
+  .cat .info { display: flex; flex-direction: column; gap: 4px; }
+  .chead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .cat .no { font-size: 16px; letter-spacing: .02em; }
+  .tags { display: flex; flex-wrap: wrap; gap: 4px; min-height: 20px; }
+  .tags .tag { margin-left: 0; }
+  .tag.sm { background: #e3eefb; color: #1d5fa8; }
+  .tag.sf { background: #fbe6ef; color: #a83a68; }
+  .tag.tx { background: transparent; border: 1px solid var(--line); }
+  .place { font-size: 13px; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; }
+  .place.none { color: var(--muted); }
+  .place .cx { color: var(--muted); }
+  .steps { display: flex; align-items: center; gap: 0; font-size: 12px; color: var(--muted); margin-top: auto; }
+  .step { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+  .step i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #c2bcb0; background: transparent; box-sizing: border-box; }
+  .step b { font-weight: 600; }
+  .step.done { color: var(--ink); }
+  .step.done i { background: var(--accent); border-color: var(--accent); }
+  .sline { flex: 1 1 8px; min-width: 6px; max-width: 26px; height: 1.5px; background: #ddd6ca; margin: 0 5px; }
+  .sline.done { background: var(--accent); }
+  .steps.big { font-size: 14px; }
+  .steps.big .step i { width: 11px; height: 11px; }
+  .steps.big .sline { max-width: 60px; }
+  .trk { padding: 1px 8px; border-radius: 999px; }
+  .trk.ok { background: #e6f2e7; }
+  .trk.no { background: #fbe9e7; }
   .thumb {
-    flex: 0 0 84px; height: 84px; border-radius: 8px; background: var(--soft);
+    flex: 0 0 92px; height: 92px; border-radius: 10px; background: var(--soft);
     overflow: hidden; display: grid; place-items: center; color: var(--muted); font-size: 12px;
   }
   .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -102,6 +149,13 @@
   .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .photo figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; text-align: center; }
   .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 16px; }
+  .dsum { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 10px; }
+  .dsecs { display: grid; gap: 12px; }
+  .dsec { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; background: var(--card); }
+  .dsec > h3 { font-size: 13px; color: var(--accent); margin: 0 0 10px; letter-spacing: .05em; }
+  .dsec #map { margin: 12px 0 0; }
+  .dsec .fields { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .f .v { font-size: 15px; }
   .f label { display: block; font-size: 12px; color: var(--muted); }
   .f .v { min-height: 22px; overflow-wrap: anywhere; white-space: pre-wrap; }
   .f .v.none { color: #c2bcb0; }
@@ -194,6 +248,7 @@
   .tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
   .tile .tl { font-size: 12px; color: var(--muted); }
   .tile .tv { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .tile .tu { font-size: 14px; font-weight: 600; color: var(--muted); margin-left: 4px; }
   .tile .ts { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
   .stgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
   .stgrid .panel { margin-bottom: 0; }
@@ -205,7 +260,7 @@
   .bar .bn { text-align: right; font-variant-numeric: tabular-nums; }
   .bar:hover .bf { filter: brightness(1.15); }
   .sth3 { font-size: 15px; margin: 18px 0 8px; }
-  .bar { grid-template-columns: minmax(64px, 38%) 1fr 44px; }
+  .bar { grid-template-columns: minmax(64px, 38%) 1fr 52px; }
   .phead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
   .phead h3 { margin: 0; }
   .lwrap { position: relative; }
@@ -236,7 +291,9 @@
   .prow .pv, .prow .pp { text-align: right; font-variant-numeric: tabular-nums; }
   .prow .pp { color: var(--muted); }
   .prow.hot { background: var(--soft); }
-  .vlist summary { cursor: pointer; font-weight: 600; }
+  .vlist summary, .defs summary { cursor: pointer; font-weight: 600; }
+  .defs ul { margin: 8px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.6; }
+  .defs li { margin-bottom: 4px; }
   .vchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .vchip { background: var(--soft); border-radius: 999px; padding: 2px 10px; font-size: 13px; }
   .clegend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; margin: 6px 0 2px; }
@@ -298,7 +355,8 @@
 <section id="app" class="hidden">
   <header>
     <div class="top">
-      <div class="tabs" id="tabs"></div>
+      <button id="menuBtn" class="menubtn" aria-expanded="false" aria-controls="tabs" aria-label="開啟分頁選單"><span class="hb" aria-hidden="true"><i></i><i></i><i></i></span><span id="menuCur"></span></button>
+      <nav class="tabs" id="tabs" aria-label="分頁"></nav>
       <button id="refreshBtn" title="重新載入試算表資料" aria-label="重新整理">⟳<span class="lbl"> 重新整理</span></button>
       <button id="addBtn" class="primary hidden">＋ 新增</button>
       <div class="who"><span id="whoName"></span><button id="logoutBtn">登出</button></div>
@@ -349,8 +407,9 @@
           <section class="panel"><h3>常去的地點</h3><div class="bars" id="stPlaces"></div></section>
           <section class="panel"><h3>最常一起出勤的夥伴</h3><div class="bars" id="stPartners"></div></section>
         </div>
-        <h3 class="sth3">最近的紀錄</h3>
+        <h3 class="sth3">最近的紀錄 <span class="sub" id="stRecentInfo"></span></h3>
         <div class="grid" id="stRecent"></div>
+        <button class="more hidden" id="stMoreBtn">看更早的紀錄</button>
       </div>
     </div>
     <div id="teamView" class="hidden">
@@ -379,7 +438,15 @@
           <section class="panel"><h3>最近 30 天紮後追蹤排行</h3><div class="bars" id="tmTrack30"></div></section>
           <section class="panel"><h3>累計紮後追蹤排行</h3><div class="bars" id="tmTrackAll"></div></section>
         </div>
-        <p class="sub">抓紮排行依「捕捉者」欄位計算（多人一起抓時每人各算一隻）；追蹤排行依紮後追蹤紀錄筆數計算（表單與 app 都算）。</p>
+        <details class="panel defs"><summary>數字怎麼算的？</summary>
+          <ul>
+            <li><b>抓到的貓 / 已結紮 / 已回置</b>：「新竹市」「非新竹市」資料分頁的每一列算一隻；「紮日」「R日」有填日期（不是空白或 -）就算已結紮、已回置。年度依貓號前三碼。</li>
+            <li><b>已完成追蹤</b>：資料分頁的「追蹤時間」欄有日期的貓（紮後追蹤表單或 app 送出後會自動寫入）。一隻貓追蹤多次仍算一隻。</li>
+            <li><b>追蹤率</b>：已回置的貓之中，「追蹤時間」有日期的比例。沒填 R日 的貓不列入，所以不會超過 100%。今年剛回置的貓通常還沒到追蹤時間，追蹤率會偏低。</li>
+            <li><b>紮後追蹤排行</b>：依「新竹市紮後追蹤」「非新竹市紮後追蹤」分頁的「追蹤人」計算<b>筆數</b>，依追蹤日期判斷是否在最近 30 天 / 一年內；同一隻貓追蹤兩次算兩筆。所以排行加總可能跟「已完成追蹤」的隻數不一樣。</li>
+            <li><b>抓紮排行</b>：依「捕捉者」欄（逗號分隔），多人一起抓時每人各算一隻；依 get日 判斷是否在最近 30 天 / 一年內。</li>
+          </ul>
+        </details>
       </div>
     </div>
   </main>
@@ -397,10 +464,11 @@
     <button id="closeBtn" aria-label="關閉">✕</button>
   </div>
   <div class="dbody">
+    <div class="dsum" id="dSum"></div>
     <div class="dtrack" id="dTrack"></div>
     <div class="photos" id="photos"></div>
     <div id="map" class="hidden"></div>
-    <div class="fields" id="fields"></div>
+    <div class="dsecs" id="fields"></div>
   </div>
 </dialog>
 <dialog id="addDlg">
@@ -733,21 +801,34 @@
     else if (cat) S.queue.push({ sheet: s.name, cat: cat, k: k, id: id });
     return th;
   }
+  function sexTag(sex) {
+    if (!sex) return null;
+    return h('span', { class: 'tag ' + (sex === '公' ? 'sm' : sex === '母' ? 'sf' : '') }, sex === '公' ? '♂ 公' : sex === '母' ? '♀ 母' : sex);
+  }
+  /* 抓 → 紮 → 放 progress: a filled dot with the date when done, a hollow dot when not yet */
+  function steps(s, r, big) {
+    var box = h('div', { class: 'steps' + (big ? ' big' : '') });
+    [['抓', 'get日'], ['紮', '紮日'], ['放', 'R日']].forEach(function (p, i) {
+      var v = val(s, r, p[1]), done = isSet(v);
+      if (i) box.appendChild(h('span', { class: 'sline' + (done ? ' done' : '') }));
+      box.appendChild(h('span', { class: 'step' + (done ? ' done' : ''), title: p[0] + (done ? '：' + v : '：尚未') },
+        h('i'), h('b', null, p[0]), done ? h('span', null, v) : null));
+    });
+    return box;
+  }
   function catCard(s, r, extra) {
     var cat = key(s, r);
     var place = [val(s, r, '鄉鎮市區'), val(s, r, '村里'), val(s, r, '地址')].filter(Boolean).join(' ');
-    var dates = [['抓', 'get日'], ['紮', '紮日'], ['放', 'R日']].map(function (p) {
-      var v = val(s, r, p[1]); return v ? p[0] + ' ' + v : '';
-    }).filter(Boolean).join('　');
-    var sex = val(s, r, '性別');
+    var cx = val(s, r, '位置備註');
     return h('button', { class: 'cat', onclick: function () { openDetail(s, r); } }, thumbFor(s, r, 'thumb'),
       h('div', { class: 'info' },
-        h('div', { class: 'line' }, h('span', { class: 'no' }, cat || '（無貓號）'),
+        h('div', { class: 'chead' }, h('span', { class: 'no' }, cat || '（無貓號）'), trackBadge(s, r)),
+        h('div', { class: 'tags' },
           val(s, r, '花色') ? h('span', { class: 'tag' }, val(s, r, '花色')) : null,
-          sex ? h('span', { class: 'tag' }, sex) : null,
-          extra ? h('span', { class: 'tag' }, extra) : null),
-        h('div', { class: 'line' }, place || '—'),
-        h('div', { class: 'line2' }, h('span', { class: 'sub' }, dates || '—'), trackBadge(s, r))));
+          sexTag(val(s, r, '性別')),
+          extra ? h('span', { class: 'tag tx' }, extra) : null),
+        h('div', { class: 'place' + (place ? '' : ' none') }, place || '未填地址', cx ? h('span', { class: 'cx' }, '・' + cx) : null),
+        steps(s, r)));
   }
   function distM(a, b) {
     var rad = Math.PI / 180, dLat = (b[0] - a[0]) * rad, dLng = (b[1] - a[1]) * rad;
@@ -757,18 +838,35 @@
   function fmtDist(m) { return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + ' km' : Math.round(m) + ' m'; }
 
   function renderTabs() {
-    var t = $('tabs'); t.textContent = '';
+    var t = $('tabs'), cur = ''; t.textContent = '';
     S.sheets.forEach(function (s, n) {
-      t.appendChild(h('button', { class: S.view === 'list' && n === S.cur ? 'on' : '', onclick: function () {
-        S.view = 'list'; S.cur = n; S.f = {}; S.shown = PAGE; renderTabs(); showView();
-      } }, s.name + ' ' + s.rows.length));
+      var on = S.view === 'list' && n === S.cur, label = s.name + ' ' + s.rows.length;
+      if (on) cur = label;
+      t.appendChild(h('button', { class: on ? 'on' : '', 'aria-current': on ? 'page' : null, onclick: function () {
+        S.view = 'list'; S.cur = n; S.f = {}; S.shown = PAGE; closeMenu(); renderTabs(); showView();
+      } }, label));
     });
+    t.appendChild(h('div', { class: 'sep', role: 'presentation' }));
     [['map', '地圖'], ['find', '找貓貓'], ['stats', '我的戰績表'], ['team', '我們的戰績表']].forEach(function (v) {
-      t.appendChild(h('button', { class: S.view === v[0] ? 'on' : '', onclick: function () {
-        S.view = v[0]; renderTabs(); showView();
+      var on = S.view === v[0];
+      if (on) cur = v[1];
+      t.appendChild(h('button', { class: on ? 'on' : '', 'aria-current': on ? 'page' : null, onclick: function () {
+        S.view = v[0]; closeMenu(); renderTabs(); showView();
       } }, v[1]));
     });
+    t.appendChild(h('div', { class: 'mwho' }, h('span', null, $('whoName').textContent),
+      h('button', { onclick: function () { closeMenu(); $('logoutBtn').click(); } }, '登出')));
+    $('menuCur').textContent = cur;
   }
+  function closeMenu() { $('tabs').classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', 'false'); }
+  $('menuBtn').onclick = function (e) {
+    e.stopPropagation();
+    var open = !$('tabs').classList.contains('open');
+    $('tabs').classList.toggle('open', open); $('menuBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) { var on = $('tabs').querySelector('button.on') || $('tabs').querySelector('button'); if (on) on.focus(); }
+  };
+  document.addEventListener('click', function (e) { if ($('tabs').classList.contains('open') && !$('tabs').contains(e.target)) closeMenu(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('tabs').classList.contains('open')) { closeMenu(); $('menuBtn').focus(); } });
   function showView() {
     var v = S.view;
     $('sel').classList.toggle('hidden', v !== 'list');
@@ -886,8 +984,24 @@
     $('dlg').scrollTop = 0;
     loadPhotos(s, row);
   }
+  /* Detail fields are grouped; columns not listed here go to 其他 so nothing is ever hidden */
+  var DETAIL_SECTIONS = [
+    ['基本資料', ['貓號', '晶片號碼', '花色', '性別', '月份', '民眾通報編號']],
+    ['捕捉', ['get日', 'get時間', 'get天氣', 'get氣溫', '捕捉者', '填表志工', 'get備註']],
+    ['手術', ['紮日', '哺乳', '引產', '其他備註']],
+    ['回置', ['R日', 'R時間', 'R天氣', 'R氣溫', '回置者', 'R備註']],
+    ['紮後追蹤', ['追蹤時間']],
+    ['地點', ['鄉鎮市區', '村里', '地址', '位置備註', '座標']]
+  ];
   function renderDetail() {
     var s = S.open.s, row = S.open.row, box = $('fields');
+    // the map lives inside the 地點 section; park it outside before the sections are rebuilt
+    box.parentNode.insertBefore($('map'), box);
+    var sum = $('dSum'); sum.textContent = '';
+    sum.appendChild(h('div', { class: 'tags' },
+      val(s, row, '花色') ? h('span', { class: 'tag' }, val(s, row, '花色')) : null, sexTag(val(s, row, '性別')),
+      h('span', { class: 'tag tx' }, s.name)));
+    sum.appendChild(steps(s, row, true));
     $('dTitle').textContent = '貓號 ' + (key(s, row) || '—');
     $('editBtn').classList.toggle('hidden', S.editing || !S.user.canEdit || !key(s, row));
     $('trackBtn').classList.toggle('hidden', S.editing || !S.user.canAdd || !/^\d{3}[12]\d{4}$/.test(String(key(s, row) || '')));
@@ -898,8 +1012,15 @@
     tr.appendChild(trackBadge(s, row));
     if (isSet(tv)) tr.appendChild(h('span', { class: 'sub' }, '　追蹤日期：' + tv));
     box.textContent = '';
+    var secs = {}, secOf = {};
+    DETAIL_SECTIONS.forEach(function (d) { d[1].forEach(function (n) { secOf[n] = d[0]; }); });
+    DETAIL_SECTIONS.concat([['其他', []]]).forEach(function (d) {
+      var grid = h('div', { class: 'fields' });
+      secs[d[0]] = grid;
+      box.appendChild(h('section', { class: 'dsec', 'data-sec': d[0] }, h('h3', null, d[0]), grid));
+    });
     s.cols.forEach(function (c, n) {
-      var v = row[n + 2], wide = /備註|地址/.test(c.name), body;
+      var v = row[n + 2], wide = /備註|地址/.test(c.name), body, grid = secs[secOf[c.name] || '其他'];
       if (S.editing && n !== s.keyIdx) {
         var fid = 'f' + n;
         if (/備註/.test(c.name)) body = h('textarea', { id: fid, rows: 2, 'data-n': n });
@@ -910,20 +1031,25 @@
             var dl = h('datalist', { id: 'dl' + n });
             opts.forEach(function (o) { dl.appendChild(h('option', { value: o })); });
             body.setAttribute('list', 'dl' + n);
-            box.appendChild(dl);
+            grid.appendChild(dl);
           }
         }
         body.value = v;
-        box.appendChild(h('div', { class: 'f' + (wide ? ' wide' : '') }, h('label', { for: fid }, c.name), body));
+        grid.appendChild(h('div', { class: 'f' + (wide ? ' wide' : '') }, h('label', { for: fid }, c.name), body));
       } else {
         body = h('div', { class: 'v' + (v === '' ? ' none' : '') }, v === '' ? '—' : v);
         if (c.name === '座標' && /^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/.test(v)) {
           body.textContent = '';
           body.appendChild(h('a', { href: 'https://www.google.com/maps?q=' + encodeURIComponent(v.replace(/\s/g, '')), rel: 'noopener' }, v + '（開地圖）'));
         }
-        box.appendChild(h('div', { class: 'f' + (wide ? ' wide' : '') }, h('label', null, c.name), body));
+        grid.appendChild(h('div', { class: 'f' + (wide ? ' wide' : '') }, h('label', null, c.name), body));
       }
     });
+    Array.prototype.forEach.call(box.querySelectorAll('.dsec'), function (sec) {
+      if (!sec.querySelector('.f')) sec.remove();
+    });
+    var loc = box.querySelector('.dsec[data-sec="地點"]');
+    if (loc) loc.appendChild($('map'));
   }
   function parseLL(coord) {
     var m = /^\s*(-?\d+(?:\.\d+)?)\s*[,，]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(coord || '');
@@ -1419,7 +1545,7 @@
   };
 
   /* ---------- My stats: cats where the signed-in volunteer is listed in 捕捉者 ---------- */
-  var ST = { me: null, loading: false, err: '', year: '' };
+  var ST = { me: null, loading: false, err: '', year: '', rows: [], shown: 12, shownKey: null };
   function stStatus(t, err) { $('stStatus').textContent = t; $('stStatus').className = 'msg' + (err ? ' err' : ''); }
   // 捕捉者 is the form's checkbox list joined by commas; names may contain spaces, so never split on whitespace
   function splitNames(v) { return String(v || '').split(/[,，、]+/).map(function (n) { return n.trim(); }).filter(Boolean); }
@@ -1439,7 +1565,7 @@
       box.appendChild(h('div', { class: 'bar', title: p[0] + '：' + p[1] + ' ' + unit + (fmt ? '（' + fmt(p[1]) + '）' : '') },
         h('span', { class: 'bl' }, p[0]),
         h('span', { class: 'bt' }, h('span', { class: 'bf', style: 'display:block;width:' + (p[1] / max * 100).toFixed(1) + '%' })),
-        h('span', { class: 'bn' }, fmt ? fmt(p[1]) : p[1])));
+        h('span', { class: 'bn' }, fmt ? fmt(p[1]) : p[1] + ' ' + unit)));
     });
   }
   function countBy(items, fn) {
@@ -1449,8 +1575,12 @@
     });
     return order.map(function (k) { return [k, m[k]]; });
   }
-  function tile(label, value, sub) {
-    return h('div', { class: 'tile' }, h('div', { class: 'tl' }, label), h('div', { class: 'tv' }, value), sub ? h('div', { class: 'ts' }, sub) : null);
+  function tile(label, value, sub, unit) {
+    return h('div', { class: 'tile' }, h('div', { class: 'tl' }, label),
+      h('div', { class: 'tv' }, String(value), unit ? h('span', { class: 'tu' }, unit) : null), sub ? h('div', { class: 'ts' }, sub) : null);
+  }
+  function trackRate(trackedReturned, returned) {
+    return returned ? Math.round(trackedReturned / returned * 100) + '%' : '—';
   }
   function renderStats() {
     if (!ST.me) {
@@ -1487,6 +1617,7 @@
     var neutered = rows.filter(function (it) { return isSet(val(it.s, it.row, '紮日')); }).length;
     var returned = rows.filter(function (it) { return isSet(val(it.s, it.row, 'R日')); }).length;
     var tracked = rows.filter(function (it) { return isSet(val(it.s, it.row, '追蹤時間')); }).length;
+    var trackedR = rows.filter(function (it) { return isSet(val(it.s, it.row, 'R日')) && isSet(val(it.s, it.row, '追蹤時間')); }).length;
     var last30 = all.filter(function (it) {
       var p = dateParts(it.s, it.row);
       if (!p.y || !p.m || !p.d) return false;
@@ -1494,11 +1625,11 @@
       return (now - d) / 86400000 <= 30 && d <= now;
     }).length;
     var tiles = $('stTiles'); tiles.textContent = '';
-    tiles.appendChild(tile(ST.year ? ST.year + ' 年抓到的貓' : '累計抓到的貓', rows.length));
-    tiles.appendChild(tile('已結紮', neutered, rows.length ? Math.round(neutered / rows.length * 100) + '%' : ''));
-    tiles.appendChild(tile('已回置', returned));
-    tiles.appendChild(tile('已完成追蹤', tracked, '追蹤率 ' + (returned ? Math.round(tracked / returned * 100) + '%' : '—') + '（已追蹤 / 已回置）'));
-    tiles.appendChild(tile('最近 30 天', last30));
+    tiles.appendChild(tile(ST.year ? ST.year + ' 年抓到的貓' : '累計抓到的貓', rows.length, '', '隻'));
+    tiles.appendChild(tile('已結紮', neutered, '結紮率 ' + (rows.length ? Math.round(neutered / rows.length * 100) + '%' : '—'), '隻'));
+    tiles.appendChild(tile('已回置', returned, '', '隻'));
+    tiles.appendChild(tile('已完成追蹤', tracked, '追蹤率 ' + trackRate(trackedR, returned) + '（已回置的 ' + returned + ' 隻中 ' + trackedR + ' 隻已追蹤）', '隻'));
+    tiles.appendChild(tile('最近 30 天抓到', last30, '', '隻'));
     if (all.length) {
       var f = all[0], fp = dateParts(f.s, f.row);
       tiles.appendChild(tile('最近一次抓貓', fp.m ? fp.m + '/' + (fp.d || '?') : '—',
@@ -1522,11 +1653,22 @@
     barList('stPartners', countBy(rows, function (it) {
       return splitNames(val(it.s, it.row, '捕捉者')).filter(function (n) { return n !== ST.me.nickname; });
     }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 6), '都是自己出勤');
-    var rec = $('stRecent'); rec.textContent = '';
+    ST.rows = rows;
+    if (ST.shownKey !== ST.year) { ST.shownKey = ST.year; ST.shown = ST_PAGE; }
+    renderMyRecent();
+  }
+  var ST_PAGE = 12;
+  function renderMyRecent() {
+    var rows = ST.rows || [], rec = $('stRecent'); rec.textContent = '';
     if (!rows.length) rec.appendChild(h('div', { class: 'empty' }, '這段期間沒有紀錄'));
-    rows.slice(0, 12).forEach(function (it) { rec.appendChild(catCard(it.s, it.row)); });
+    rows.slice(0, ST.shown).forEach(function (it) { rec.appendChild(catCard(it.s, it.row)); });
+    var left = rows.length - ST.shown;
+    $('stMoreBtn').classList.toggle('hidden', left <= 0);
+    $('stMoreBtn').textContent = '看更早的紀錄（還有 ' + Math.max(0, left) + ' 筆）';
+    $('stRecentInfo').textContent = rows.length ? '共 ' + rows.length + ' 筆，顯示 ' + Math.min(rows.length, ST.shown) + ' 筆，新的在前' : '';
     pump();
   }
+  $('stMoreBtn').onclick = function () { ST.shown += ST_PAGE; renderMyRecent(); };
   $('stYear').onchange = function () { ST.year = $('stYear').value; renderStats(); };
 
   /* ---------- Team stats: precomputed daily by the backend (Stats.js), the app only reads the stored result ---------- */
@@ -1571,13 +1713,13 @@
 
     var T = TM.year ? D.years[TM.year] : D.totals, label = TM.year ? TM.year + ' 年' : '累計';
     var tiles = $('tmTiles'); tiles.textContent = '';
-    tiles.appendChild(tile(label + '抓到的貓', T.cats, '新竹市 ' + T.hc + '・非新竹市 ' + T.nhc));
-    tiles.appendChild(tile('已結紮', T.neutered, '結紮率 ' + pct(T.neutered, T.cats)));
-    tiles.appendChild(tile('已回置', T.returned, '回置率 ' + pct(T.returned, T.cats)));
-    tiles.appendChild(tile('已完成追蹤', T.tracked, '追蹤率 ' + pct(T.tracked, T.returned) + '（已追蹤 / 已回置）'));
-    tiles.appendChild(tile('公 / 母', T.male + ' / ' + T.female, T.cats - T.male - T.female ? '未填性別 ' + (T.cats - T.male - T.female) : ''));
-    tiles.appendChild(tile(label + '參與志工', T.volunteers, '捕捉者欄位中出現過的人數'));
-    tiles.appendChild(tile('最近 30 天', D.recent.last30, '出勤志工 ' + D.recent.active30 + ' 人・最近一年 ' + D.recent.last365 + ' 隻'));
+    var tr = T.trackedReturned != null ? T.trackedReturned : T.tracked;
+    tiles.appendChild(tile(label + '抓到的貓', T.cats, '新竹市 ' + T.hc + ' 隻・非新竹市 ' + T.nhc + ' 隻', '隻'));
+    tiles.appendChild(tile('已結紮', T.neutered, '結紮率 ' + pct(T.neutered, T.cats), '隻'));
+    tiles.appendChild(tile('已回置', T.returned, '回置率 ' + pct(T.returned, T.cats), '隻'));
+    tiles.appendChild(tile('已完成追蹤', T.tracked, '追蹤率 ' + trackRate(tr, T.returned) + '（已回置的 ' + T.returned + ' 隻中 ' + tr + ' 隻已追蹤）', '隻'));
+    tiles.appendChild(tile('公 / 母', T.male + ' / ' + T.female, T.cats - T.male - T.female ? '未填性別 ' + (T.cats - T.male - T.female) + ' 隻' : '', '隻'));
+    tiles.appendChild(tile('最近 30 天抓到', D.recent.last30, '最近一年 ' + D.recent.last365 + ' 隻', '隻'));
 
     var sc = $('tmSeries'); sc.textContent = '';
     SERIES.forEach(function (p) {
@@ -1592,7 +1734,7 @@
     lineChart($('tmTrend'), yrs.slice(-YEAR_COLORS.length), D, TM.series, TM.region);
     // volunteer list
     var vl = T.volunteerList || [];
-    $('tmVolTitle').textContent = label + '參與志工名單（' + vl.length + ' 位，括號內為隻數）';
+    $('tmVolTitle').textContent = label + '參與志工名單（括號內為隻數）';
     var vbox = $('tmVolList'); vbox.textContent = '';
     vl.forEach(function (p) { vbox.appendChild(h('span', { class: 'vchip' }, p[0] + '（' + p[1] + '）')); });
 
@@ -1682,7 +1824,7 @@
     data.forEach(function (s) { s.v.forEach(function (n) { if (n > max) max = n; }); });
     var step = max <= 5 ? 1 : max <= 20 ? 5 : max <= 50 ? 10 : max <= 100 ? 20 : Math.ceil(max / 5 / 50) * 50;
     var top = Math.max(step, Math.ceil(max / step) * step);
-    var W = 640, H = 260, L = 36, R = 56, Tp = 12, B = 28, pw = W - L - R, ph = H - Tp - B;
+    var W = 640, H = 266, L = 36, R = 56, Tp = 18, B = 28, pw = W - L - R, ph = H - Tp - B;
     var X = function (i) { return L + pw * i / 11; }, Y = function (n) { return Tp + ph - ph * n / top; };
     var svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'lchart', role: 'img',
       'aria-label': '各年度每月抓到的貓（' + REGIONS.filter(function (p) { return p[0] === (region || 'all'); })[0][1] + '・' +
@@ -1694,6 +1836,7 @@
     for (var m = 0; m < 12; m++) {
       var tx = sv('text', { x: X(m), y: H - 8, class: 'ax', 'text-anchor': 'middle' }); tx.textContent = (m + 1) + '月'; svg.appendChild(tx);
     }
+    var yu = sv('text', { x: L - 6, y: Tp - 2, class: 'ax', 'text-anchor': 'end' }); yu.textContent = '（隻）'; svg.appendChild(yu);
     var ends = [];
     data.forEach(function (s) {
       var d = '', pen = false, last = -1;
