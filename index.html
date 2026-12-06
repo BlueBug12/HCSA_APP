@@ -258,6 +258,7 @@
   .bar .bt { height: 14px; background: var(--soft); border-radius: 0 4px 4px 0; overflow: hidden; }
   .bar .bf { height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; min-width: 2px; }
   .bar .bn { text-align: right; font-variant-numeric: tabular-nums; }
+  #trackBtn.muted { color: var(--muted); border-style: dashed; }
   .bar:hover .bf { filter: brightness(1.15); }
   .sth3 { font-size: 15px; margin: 18px 0 8px; }
   .bar { grid-template-columns: minmax(64px, 38%) 1fr 52px; }
@@ -441,9 +442,10 @@
         <details class="panel defs"><summary>數字怎麼算的？</summary>
           <ul>
             <li><b>抓到的貓 / 已結紮 / 已回置</b>：「新竹市」「非新竹市」資料分頁的每一列算一隻；「紮日」「R日」有填日期（不是空白或 -）就算已結紮、已回置。年度依貓號前三碼。</li>
-            <li><b>已完成追蹤</b>：資料分頁的「追蹤時間」欄有日期的貓（紮後追蹤表單或 app 送出後會自動寫入）。一隻貓追蹤多次仍算一隻。</li>
-            <li><b>追蹤率</b>：已回置的貓之中，「追蹤時間」有日期的比例。沒填 R日 的貓不列入，所以不會超過 100%。今年剛回置的貓通常還沒到追蹤時間，追蹤率會偏低。</li>
-            <li><b>紮後追蹤排行</b>：依「新竹市紮後追蹤」「非新竹市紮後追蹤」分頁的「追蹤人」計算<b>筆數</b>，依追蹤日期判斷是否在最近 30 天 / 一年內；同一隻貓追蹤兩次算兩筆。所以排行加總可能跟「已完成追蹤」的隻數不一樣。</li>
+            <li><b>紮後追蹤的所有數字</b>都只看資料分頁的「追蹤時間」欄（紮後追蹤表單或 app 送出後會自動寫入日期）。</li>
+            <li><b>已完成追蹤</b>：「追蹤時間」有日期的貓，一隻貓追蹤多次仍算一隻。</li>
+            <li><b>追蹤率</b>：已回置的貓之中，已完成追蹤的比例。今年剛回置的貓通常還沒到追蹤時間，追蹤率會偏低。</li>
+            <li><b>紮後追蹤排行</b>：「追蹤時間」裡的每個日期算一筆，記在<b>當初抓這隻貓的人</b>（捕捉者）身上，多人一起抓時每人各算一筆；依追蹤日期判斷是否在最近 30 天 / 一年內。</li>
             <li><b>抓紮排行</b>：依「捕捉者」欄（逗號分隔），多人一起抓時每人各算一隻；依 get日 判斷是否在最近 30 天 / 一年內。</li>
           </ul>
         </details>
@@ -1005,6 +1007,8 @@
     $('dTitle').textContent = '貓號 ' + (key(s, row) || '—');
     $('editBtn').classList.toggle('hidden', S.editing || !S.user.canEdit || !key(s, row));
     $('trackBtn').classList.toggle('hidden', S.editing || !S.user.canAdd || !/^\d{3}[12]\d{4}$/.test(String(key(s, row) || '')));
+    $('trackBtn').classList.toggle('muted', !isSet(val(s, row, 'R日')));
+    $('trackBtn').title = isSet(val(s, row, 'R日')) ? '' : '尚未回置，無法填寫紮後追蹤';
     $('saveBtn').classList.toggle('hidden', !S.editing);
     $('cancelBtn').classList.toggle('hidden', !S.editing);
     renderMap(val(s, row, '座標'));
@@ -2301,7 +2305,12 @@
     T = null;
     if ($('trackDlg').open) $('trackDlg').close();
   }
-  $('trackBtn').onclick = function () { if (S.open) openTrack(S.open.s, S.open.row); };
+  $('trackBtn').onclick = function () {
+    if (!S.open) return;
+    // tracking is only for cats that have been returned
+    if (!isSet(val(S.open.s, S.open.row, 'R日'))) return toast('這隻貓還沒有回置紀錄（R日 未填），無法填寫紮後追蹤。回置後再來填寫。');
+    openTrack(S.open.s, S.open.row);
+  };
   $('tCancel').onclick = function () { closeTrack(false); };
   $('tDoneBtn').onclick = function () { closeTrack(true); };
   $('trackDlg').addEventListener('cancel', function (e) { e.preventDefault(); closeTrack(false); });
