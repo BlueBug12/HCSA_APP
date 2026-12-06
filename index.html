@@ -284,6 +284,7 @@
   .pie:hover .slice:not(.hot), .pie:focus-within .slice:not(.hot) { opacity: .55; }
   .pie .slice:focus { outline: none; }
   .pie .pct { font-size: 26px; font-weight: 700; fill: var(--ink); font-variant-numeric: tabular-nums; }
+  .pie .pct .pu { font-size: 13px; font-weight: 600; fill: var(--muted); }
   .pbox2 .ltip { top: auto; bottom: -6px; white-space: normal; }
   .plegend { flex: 1; min-width: 180px; display: grid; gap: 3px; font-size: 13px; }
   .prow { display: grid; grid-template-columns: 12px 1fr auto 46px; gap: 8px; align-items: center; padding: 2px 4px; border-radius: 4px; }
@@ -292,11 +293,9 @@
   .prow .pv, .prow .pp { text-align: right; font-variant-numeric: tabular-nums; }
   .prow .pp { color: var(--muted); }
   .prow.hot { background: var(--soft); }
-  .vlist summary, .defs summary { cursor: pointer; font-weight: 600; }
+  .defs summary { cursor: pointer; font-weight: 600; }
   .defs ul { margin: 8px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.6; }
   .defs li { margin-bottom: 4px; }
-  .vchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .vchip { background: var(--soft); border-radius: 999px; padding: 2px 10px; font-size: 13px; }
   .clegend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; margin: 6px 0 2px; }
   .ltip i, .clegend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
   .ltd summary { cursor: pointer; font-size: 13px; color: var(--muted); margin-top: 6px; }
@@ -421,12 +420,10 @@
       <div class="msg" id="tmStatus" role="status"></div>
       <div id="tmBody" class="hidden">
         <div class="tiles" id="tmTiles"></div>
-        <details class="panel vlist" id="tmVol"><summary id="tmVolTitle">參與志工名單</summary><div class="vchips" id="tmVolList"></div>
-          <p class="sub">依「捕捉者」欄位以逗號分開計算；同一人若有不同寫法（例如全名與暱稱）會被算成兩位。</p></details>
         <section class="panel">
           <div class="phead"><h3>各年度每月抓到的貓</h3>
             <div class="chips" id="tmRegion" role="group" aria-label="地區"></div>
-            <div class="chips" id="tmSeries" role="group" aria-label="性別"></div></div>
+            <div class="chips" id="tmSeries" role="group" aria-label="篩選"></div></div>
           <div id="tmTrend"></div>
         </section>
         <div class="stgrid">
@@ -435,9 +432,8 @@
           <section class="panel"><h3 id="tmYearRankTitle">抓紮排行</h3><div class="bars" id="tmRankYear"></div></section>
           <section class="panel"><h3>最近一年抓紮排行</h3><div class="bars" id="tmRank365"></div></section>
           <section class="panel"><h3>最近 30 天抓紮排行</h3><div class="bars" id="tmRank30"></div></section>
-          <section class="panel"><h3>最近一年紮後追蹤排行</h3><div class="bars" id="tmTrack365"></div></section>
           <section class="panel"><h3>最近 30 天紮後追蹤排行</h3><div class="bars" id="tmTrack30"></div></section>
-          <section class="panel"><h3>累計紮後追蹤排行</h3><div class="bars" id="tmTrackAll"></div></section>
+          <section class="panel"><h3 id="tmTrackTitle">紮後追蹤排行</h3><div class="bars" id="tmTrackAll"></div></section>
         </div>
         <details class="panel defs"><summary>數字怎麼算的？</summary>
           <ul>
@@ -445,7 +441,8 @@
             <li><b>紮後追蹤的所有數字</b>都只看資料分頁的「追蹤時間」欄（紮後追蹤表單或 app 送出後會自動寫入日期）。</li>
             <li><b>已完成追蹤</b>：「追蹤時間」有日期的貓，一隻貓追蹤多次仍算一隻。</li>
             <li><b>追蹤率</b>：已回置的貓之中，已完成追蹤的比例。今年剛回置的貓通常還沒到追蹤時間，追蹤率會偏低。</li>
-            <li><b>紮後追蹤排行</b>：「追蹤時間」裡的每個日期算一筆，記在<b>當初抓這隻貓的人</b>（捕捉者）身上，多人一起抓時每人各算一筆；依追蹤日期判斷是否在最近 30 天 / 一年內。</li>
+            <li><b>紮後追蹤排行</b>：「追蹤時間」裡的每個日期算一筆，記在<b>當初抓這隻貓的人</b>（捕捉者）身上，多人一起抓時每人各算一筆。選擇年度時，只算該年度（貓號前三碼）的貓；「最近 30 天」依追蹤日期判斷。</li>
+            <li><b>哺乳 / 引產</b>：手術紀錄的「哺乳」「引產」欄有填的貓（手術表單只在是的時候寫入）。</li>
             <li><b>抓紮排行</b>：依「捕捉者」欄（逗號分隔），多人一起抓時每人各算一隻；依 get日 判斷是否在最近 30 天 / 一年內。</li>
           </ul>
         </details>
@@ -1679,7 +1676,7 @@
   var TM = { data: null, at: 0, loading: false, err: '', year: '', series: 'all', region: 'all' };
   var REGIONS = [['all', '全部'], ['hc', '新竹市'], ['nhc', '非新竹市']];
   var YEAR_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];  // validated categorical order
-  var SERIES = [['all', '總和'], ['male', '公'], ['female', '母']];
+  var SERIES = [['all', '總和'], ['male', '公'], ['female', '母'], ['feeding', '哺乳'], ['abortion', '引產']];
   function tmStatus(t, err) { $('tmStatus').textContent = t; $('tmStatus').className = 'msg' + (err ? ' err' : ''); }
   function pct(a, b) { return b ? Math.round(a / b * 100) + '%' : '—'; }
   function fmtTime(iso) {
@@ -1736,11 +1733,7 @@
         onclick: function () { TM.region = p[0]; renderTeam(); } }, p[1]));
     });
     lineChart($('tmTrend'), yrs.slice(-YEAR_COLORS.length), D, TM.series, TM.region);
-    // volunteer list
-    var vl = T.volunteerList || [];
-    $('tmVolTitle').textContent = label + '參與志工名單（括號內為隻數）';
-    var vbox = $('tmVolList'); vbox.textContent = '';
-    vl.forEach(function (p) { vbox.appendChild(h('span', { class: 'vchip' }, p[0] + '（' + p[1] + '）')); });
+
 
     var names = function (list) { return (list || []).map(function (p) { return p[0]; }); };
     pieChart($('tmColors'), T.colors, T.cats, names(D.totals.colors), '隻');
@@ -1749,9 +1742,9 @@
     barList('tmRankYear', rankPairs(T.catchers), '沒有資料', '隻');
     barList('tmRank365', rankPairs(D.rank.catch365), '最近一年沒有紀錄', '隻');
     barList('tmRank30', rankPairs(D.rank.catch30), '最近 30 天沒有紀錄', '隻');
-    barList('tmTrack365', rankPairs(D.rank.track365), '最近一年沒有追蹤紀錄', '筆');
     barList('tmTrack30', rankPairs(D.rank.track30), '最近 30 天沒有追蹤紀錄', '筆');
-    barList('tmTrackAll', rankPairs(D.rank.trackAll), '還沒有追蹤紀錄', '筆');
+    $('tmTrackTitle').textContent = (TM.year ? TM.year + ' 年' : '累計') + '紮後追蹤排行';
+    barList('tmTrackAll', rankPairs(T.trackers || (TM.year ? [] : D.rank.trackAll)), TM.year ? '這一年度的貓還沒有追蹤紀錄' : '還沒有追蹤紀錄', '筆');
   }
   function rankPairs(list) { return (list || []).map(function (p, i) { return [(i + 1) + '. ' + p[0], p[1]]; }); }
   $('tmYear').onchange = function () { TM.year = $('tmYear').value; renderTeam(); };
@@ -1803,8 +1796,11 @@
       svg.appendChild(el); legend.appendChild(row);
       a0 = a1;
     });
-    var ct = sv('text', { x: C, y: C - 2, class: 'pct', 'text-anchor': 'middle' }); ct.textContent = total;
-    var cs = sv('text', { x: C, y: C + 16, class: 'ax', 'text-anchor': 'middle' }); cs.textContent = '共 ' + unit;
+    var ct = sv('text', { x: C, y: C + 4, class: 'pct', 'text-anchor': 'middle' });
+    var tn = sv('tspan', {}); tn.textContent = total;
+    var tu = sv('tspan', { class: 'pu', dx: '3' }); tu.textContent = unit;
+    ct.appendChild(tn); ct.appendChild(tu);
+    var cs = sv('text', { x: C, y: C + 22, class: 'ax', 'text-anchor': 'middle' }); cs.textContent = '合計';
     svg.appendChild(ct); svg.appendChild(cs);
     var pbox = h('div', { class: 'pbox2' }); pbox.appendChild(svg); pbox.appendChild(tip);
     wrap.appendChild(pbox); wrap.appendChild(legend);
@@ -1821,7 +1817,7 @@
     var now = new Date(), rocNow = String(now.getFullYear() - 1911), monthNow = now.getMonth() + 1;
     var data = years.map(function (y) {
       var M = D.years[y].monthly, src = Array.isArray(M.all) ? M : M[region || 'all'];
-      return { y: y, v: src[series].map(function (n, i) { return y === rocNow && i + 1 > monthNow ? null : n; }) };
+      return { y: y, v: (src[series] || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).map(function (n, i) { return y === rocNow && i + 1 > monthNow ? null : n; }) };
     });
     if (!data.length) { box.appendChild(h('div', { class: 'sub' }, '還沒有資料')); return; }
     var max = 0;
