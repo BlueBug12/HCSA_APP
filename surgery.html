@@ -372,8 +372,8 @@
     });
     var rows = list.filter(matches), grid = $('grid');
     grid.textContent = '';
-    $('count').textContent = '待手術 ' + list.length + ' 隻' + (rows.length !== list.length ? '，顯示 ' + rows.length + ' 隻' : '') + '（依捕捉日期，新的在前）';
-    rows.slice().sort(function (a, b) { return Number(b.cat_id) - Number(a.cat_id); }).forEach(function (c) {
+    $('count').textContent = '待手術 ' + list.length + ' 隻' + (rows.length !== list.length ? '，顯示 ' + rows.length + ' 隻' : '') + '（依捕捉日期時間，新的在前）';
+    rows.slice().sort(byGet).forEach(function (c) {
       var ph = thumbBox('cage', c.cat_id, c.has_photo, 'ph', '籠內照');
       grid.appendChild(h('button', { class: 'card', onclick: function () { openForm(c); } }, ph,
         h('div', { class: 'ci' },
@@ -603,6 +603,8 @@
     }).catch(function (e) { S.histLoading = false; fail(e); });
   }
   function catNum(r) { return Number(r.cat_id) || 0; }
+  /* 新竹市、非新竹市的貓號各自編號，所以依 get日＋get時間 排序（新的在前），相同時才比貓號 */
+  function byGet(a, b) { return (b.get_ts || 0) - (a.get_ts || 0) || catNum(b) - catNum(a); }
   function histMatches(r) {
     if (S.hf === 'edit' && !r.editable) return false;
     if (S.hf === 'refund' && !r.refund) return false;
@@ -616,7 +618,9 @@
     var grid = $('grid'), chips = $('sheetChips');
     grid.textContent = ''; chips.textContent = '';
     if (!S.hist) { $('count').textContent = '手術紀錄載入中…'; $('moreBtn').classList.add('hidden'); loadHistory(); return; }
-    var opts = [['', '全部'], ['edit', S.ctx.admin ? '可修改' : '可修改（最近 ' + S.ctx.edit_days + ' 天）'], ['hc', '新竹市'], ['nhc', '非新竹市'], ['refund', '退貨']];
+    // 管理者每筆都能改，「可修改」標籤與篩選只對醫生有意義
+    var opts = [['', '全部']].concat(S.ctx.admin ? [] : [['edit', '可修改（最近 ' + S.ctx.edit_days + ' 天）']], [['hc', '新竹市'], ['nhc', '非新竹市'], ['refund', '退貨']]);
+    if (S.ctx.admin && S.hf === 'edit') S.hf = '';
     opts.forEach(function (p) {
       var keep = S.hf; S.hf = p[0];
       var n = S.hist.filter(function (r) { var q = S.q; S.q = ''; var m = histMatches(r); S.q = q; return m; }).length;
@@ -624,13 +628,13 @@
       chips.appendChild(h('button', { class: 'chip' + (S.hf === p[0] ? ' on' : ''), 'aria-pressed': S.hf === p[0] ? 'true' : 'false',
         onclick: function () { S.hf = p[0]; S.shown = PAGE; render(); } }, p[1] + ' ' + n));
     });
-    var rows = S.hist.filter(histMatches).sort(function (a, b) { return catNum(b) - catNum(a); });
-    $('count').textContent = '共 ' + rows.length + ' 筆（新的貓號在前）';
+    var rows = S.hist.filter(histMatches).sort(byGet);
+    $('count').textContent = '共 ' + rows.length + ' 筆（依捕捉日期時間，新的在前）';
     rows.slice(0, S.shown).forEach(function (r) {
       var ph = r.has.body ? thumbBox('body', r.cat_id, true, 'ph', '手術照') : thumbBox('cage', r.cat_id, r.has.cage, 'ph', '籠內照');
       grid.appendChild(h('button', { class: 'card', onclick: function () { openRecord(r); } }, ph,
         h('div', { class: 'ci' },
-          h('div', { class: 'no' }, r.cat_id, r.refund ? h('span', { class: 'badge ref' }, '退貨') : r.editable ? h('span', { class: 'badge edit' }, '可修改') : h('span', { class: 'tag' }, r.sheet)),
+          h('div', { class: 'no' }, r.cat_id, r.refund ? h('span', { class: 'badge ref' }, '退貨') : r.editable && !S.ctx.admin ? h('span', { class: 'badge edit' }, '可修改') : h('span', { class: 'tag' }, r.sheet)),
           h('div', { class: 'ln' }, r.refund ? '退貨・' + (r.s_remark || '未填原因') : '手術 ' + (r.sdate || '—') + '・' + (r.gender || '性別未填') + '・' + (r.color || '花色未填')),
           h('div', { class: 'ln sub' }, r.refund ? (r.gender || '') + ' ' + (r.color || '') : '晶片 ' + (r.chip || '—')),
           h('div', { class: 'ln sub' }, [r.region, r.addr].filter(Boolean).join(' ') || '未填地址'))));
