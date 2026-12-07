@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>手術紀錄</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --card: #ffffff; --ink: #24211c; --muted: #7a746a; --line: #e4dfd5;
+    --accent: #b4572b; --accent-ink: #ffffff; --soft: #f1e6dc; --danger: #a8322a; --ok: #2e7d32;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font: 15px/1.5 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 8px 14px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button:disabled { opacity: .5; cursor: default; }
+  input, select, textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; background: #fff; }
+  input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .hidden { display: none !important; }
+  .msg { min-height: 22px; margin-top: 12px; font-size: 14px; color: var(--muted); }
+  .msg.err { color: var(--danger); }
+  .sub { color: var(--muted); font-size: 13px; }
+
+  #login { max-width: 380px; margin: 12vh auto 0; padding: 0 20px; }
+  #login h1 { font-size: 22px; margin: 0 0 6px; }
+  #login p { color: var(--muted); margin: 0 0 18px; }
+  #login label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 4px; }
+  #login .row { display: flex; gap: 8px; margin-top: 14px; }
+  #login .row button { flex: 1; }
+
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 14px 8px; }
+  .top { display: flex; align-items: center; gap: 10px; }
+  .top h1 { font-size: 18px; margin: 0; flex: 1; }
+  .who { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .who button { padding: 4px 10px; font-size: 13px; margin-left: 6px; }
+  .bar { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
+  @media (min-width: 720px) { .bar { grid-template-columns: 1fr auto; align-items: center; } }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 6px 12px; border-radius: 999px; font-size: 14px; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .count { font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+  main { padding: 12px 14px 60px; max-width: 1280px; margin: 0 auto; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  .card { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+          padding: 0; text-align: left; overflow: hidden; box-shadow: 0 1px 2px rgba(60,45,30,.05); transition: border-color .12s, box-shadow .12s; }
+  .card:hover { border-color: var(--accent); box-shadow: 0 4px 14px rgba(60,45,30,.10); }
+  .card .ph { aspect-ratio: 4 / 3; background: var(--soft); display: grid; place-items: center; color: var(--muted); font-size: 13px; overflow: hidden; }
+  .card .ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card .ci { padding: 10px 12px 12px; display: grid; gap: 3px; }
+  .card .no { font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .tag { display: inline-block; background: var(--soft); border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 400; }
+  .card .ln { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card.none .ph { aspect-ratio: auto; padding: 28px 12px; font-size: 15px; color: var(--ink); text-align: center; }
+  .empty { text-align: center; color: var(--muted); padding: 60px 0; }
+
+  dialog { border: 0; padding: 0; border-radius: var(--radius); width: min(760px, 100vw); max-height: 100vh; max-height: 100dvh; background: var(--card); color: var(--ink); }
+  dialog::backdrop { background: rgba(30, 25, 20, .55); }
+  @media (max-width: 720px) { dialog { width: 100vw; height: 100dvh; max-width: none; border-radius: 0; margin: 0; } }
+  .dhead { position: sticky; top: 0; background: var(--card); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; padding: 10px 14px; z-index: 2; }
+  .dhead h2 { font-size: 17px; margin: 0; flex: 1; }
+  .dbody { padding: 14px; }
+  .catbox { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 16px; }
+  @media (min-width: 620px) { .catbox { grid-template-columns: 260px 1fr; } }
+  .catbox .big { aspect-ratio: 4 / 3; background: var(--soft); border-radius: 10px; overflow: hidden; display: grid; place-items: center; color: var(--muted); font-size: 13px; padding: 0; border: 0; width: 100%; }
+  .catbox .big img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .catbox dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; align-content: start; }
+  .catbox dt { color: var(--muted); }
+  .catbox dd { margin: 0; overflow-wrap: anywhere; }
+  .sec { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 12px; }
+  .sec > h3 { font-size: 13px; color: var(--accent); margin: 0 0 10px; letter-spacing: .05em; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 16px; }
+  .f label, .f .lb { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .f.req label::after, .f.req .lb::after { content: ' *'; color: var(--danger); }
+  .f.wide { grid-column: 1 / -1; }
+  .f .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .f .hint b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg button { flex: 1; min-width: 72px; }
+  .seg button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .bad { outline: 2px solid var(--danger) !important; outline-offset: 1px; }
+  .photos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pbox { position: relative; aspect-ratio: 1; background: var(--soft); border-radius: 10px; overflow: hidden; display: grid; place-items: center; color: var(--muted); font-size: 14px; text-align: center; padding: 8px; }
+  .pbox img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .pbox input[type=file] { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; padding: 0; }
+  .pbox .rm { position: absolute; top: 6px; right: 6px; padding: 0 8px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; border: 0; z-index: 1; }
+  .pcap { font-size: 13px; margin-top: 4px; text-align: center; }
+  .aerr { background: #fbe9e7; color: var(--danger); border: 1px solid #f0c4bd; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; white-space: pre-line; }
+  .done { text-align: center; padding: 30px 10px; }
+  .done h3 { font-size: 20px; margin: 0 0 10px; }
+  .done .sum { white-space: pre-line; color: var(--ink); margin-bottom: 18px; }
+  #zoom { position: fixed; inset: 0; background: rgba(0,0,0,.9); z-index: 50; display: grid; place-items: center; }
+  #zoom img { max-width: 100vw; max-height: 100dvh; object-fit: contain; }
+  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; background: var(--ink); color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 14px; max-width: 90vw; }
+</style>
+</head>
+<body>
+<section id="login" class="hidden">
+  <h1>手術紀錄</h1>
+  <p>請用已登記的 Email 登入。</p>
+  <div id="step1">
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="name@gmail.com">
+    <div class="row"><button class="primary" id="sendBtn">寄送驗證碼</button></div>
+  </div>
+  <div id="step2" class="hidden">
+    <label for="code">信箱收到的 6 位數驗證碼</label>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+    <div class="row"><button id="backBtn">換一個信箱</button><button class="primary" id="verifyBtn">登入</button></div>
+  </div>
+  <div class="msg" id="loginMsg" role="status"></div>
+</section>
+
+<section id="app" class="hidden">
+  <header>
+    <div class="top">
+      <h1>待手術清單</h1>
+      <button id="refreshBtn" aria-label="重新整理">⟳</button>
+      <div class="who"><span id="whoName"></span><button id="logoutBtn">登出</button></div>
+    </div>
+    <div class="bar">
+      <input id="q" type="search" placeholder="搜尋貓號、地址、花色、捕捉者…">
+      <div class="chips" id="sheetChips" role="group" aria-label="地區"></div>
+    </div>
+    <div class="count" id="count"></div>
+  </header>
+  <main>
+    <div class="grid" id="grid"></div>
+  </main>
+</section>
+<div class="empty" id="loading">載入中…</div>
+
+<dialog id="dlg">
+  <div class="dhead">
+    <h2 id="dTitle">手術紀錄</h2>
+    <button id="dCancel">取消</button>
+    <button id="dSubmit" class="primary">送出</button>
+  </div>
+  <div class="dbody" id="dForm">
+    <div class="aerr hidden" id="dErr" role="alert"></div>
+    <div class="catbox" id="catBox"></div>
+    <div class="sec">
+      <div class="fields">
+        <div class="f req wide"><span class="lb" id="lbDo">執行結紮手術</span>
+          <div class="seg" id="segDo" role="group" aria-labelledby="lbDo">
+            <button data-v="yes" class="on">是，已完成手術</button><button data-v="no">否，退貨</button>
+          </div></div>
+        <div class="f req"><label for="fDate" id="lbDate">手術日期</label><input id="fDate" type="date"></div>
+        <div class="f req"><span class="lb" id="lbSex">性別</span>
+          <div class="seg" id="segSex" role="group" aria-labelledby="lbSex"><button data-v="公">公</button><button data-v="母">母</button></div></div>
+        <div class="f"><label for="fColor">花色</label><input id="fColor" maxlength="20"><div class="hint">與登記的花色不同時再修改</div></div>
+      </div>
+    </div>
+    <div class="sec" id="secSurgery">
+      <h3>手術</h3>
+      <div class="fields">
+        <div class="f req"><label for="fChip">晶片編號</label><input id="fChip" inputmode="numeric" maxlength="15" autocomplete="off">
+          <div class="hint" id="chipHint"></div></div>
+        <div class="f female"><span class="lb" id="lbFeed">哺乳</span>
+          <div class="seg" id="segFeed" role="group" aria-labelledby="lbFeed"><button data-v="no" class="on">否</button><button data-v="yes">是</button></div></div>
+        <div class="f female"><label for="fAbort">引產隻數</label><input id="fAbort" type="number" min="0" max="20" value="0" inputmode="numeric"></div>
+        <div class="f wide"><label for="fRemark">備註</label><textarea id="fRemark" rows="2"></textarea></div>
+      </div>
+      <div class="f req wide" style="margin-top:12px"><span class="lb">手術照</span>
+        <div class="photos" id="photos"></div></div>
+    </div>
+    <div class="sec hidden" id="secRefund">
+      <h3>退貨</h3>
+      <div class="f req wide"><label for="fRefund">退貨原因</label><textarea id="fRefund" rows="3"></textarea></div>
+    </div>
+  </div>
+  <div class="dbody hidden" id="dDone">
+    <div class="done"><h3 id="doneTitle">已送出</h3><div class="sum" id="doneSum"></div><button id="doneBtn" class="primary">回到待手術清單</button></div>
+  </div>
+</dialog>
+<div id="zoom" class="hidden"><img alt="放大照片"></div>
+<div id="toast" class="hidden" role="status"></div>
+
+<script>
+(function () {
+  'use strict';
+  // Same backends and login token as the main app (index.html)
+  var API_URL = 'https://script.google.com/macros/s/AKfycbyqnrIfR2uG4ZCXHZwRE8Ir3WcOu5edWXxli4EagOMGhvPiQieYE1WlafgwbYLzYssHEw/exec';
+  var GET_API_URL = 'https://script.google.com/macros/s/AKfycby5XLu_y5wJHFBWwKn-EFjgx_bpAqsd9FWFB0Ya2ombpWoAsuboPiOhQoCpwcdAVBz6/exec';
+  var TOKEN_KEY = 'tnr_token';
+  var S = { token: null, ctx: null, sheet: '', q: '', thumbs: {}, queue: [], busy: false, cur: null };
+
+  function $(id) { return document.getElementById(id); }
+  function h(tag, attrs) {
+    var e = document.createElement(tag), k;
+    if (attrs) for (k in attrs) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k.indexOf('on') === 0) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null || c === false) continue;
+      e.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c);
+    }
+    return e;
+  }
+  function post(url, fn, args) {
+    return fetch(url, {
+      method: 'POST', credentials: 'omit', redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn: fn, args: args })
+    }).then(function (r) {
+      if (!r.ok) throw new Error('連線失敗（' + r.status + '）');
+      return r.json();
+    }).then(function (j) {
+      if (!j.ok) throw new Error(j.error);
+      return j.result;
+    });
+  }
+  function call(fn) { return post(API_URL, fn, Array.prototype.slice.call(arguments, 1)); }
+  function gcall(fn) { return post(GET_API_URL, fn, Array.prototype.slice.call(arguments, 1)); }
+  function store(v) { try { if (v == null) localStorage.removeItem(TOKEN_KEY); else localStorage.setItem(TOKEN_KEY, v); } catch (e) {} }
+  function stored() { try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; } }
+  var toastTimer;
+  function toast(t) {
+    var el = $('toast'), host = document.querySelector('dialog[open]') || document.body;
+    if (el.parentNode !== host) host.appendChild(el);
+    el.textContent = t; el.classList.remove('hidden');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { $('toast').classList.add('hidden'); }, 3500);
+  }
+  function msgOf(e) { return String((e && e.message) || e); }
+  function fail(e) {
+    var m = msgOf(e);
+    if (m.indexOf('AUTH_REQUIRED') >= 0) { store(null); S.token = null; return showLogin('登入已失效，請重新登入'); }
+    $('loading').classList.add('hidden');
+    if (!S.ctx) { $('app').classList.add('hidden'); return showLogin(m); }
+    toast('發生錯誤：' + m);
+  }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+
+  /* ---------- Login (same OTP login and token as the main app) ---------- */
+  function showLogin(msg) {
+    if ($('dlg').open) $('dlg').close();
+    $('app').classList.add('hidden'); $('loading').classList.add('hidden');
+    $('login').classList.remove('hidden');
+    $('step1').classList.remove('hidden'); $('step2').classList.add('hidden');
+    loginMsg(msg || '', /失效|權限|錯誤|失敗/.test(msg || ''));
+  }
+  function loginMsg(t, err) { $('loginMsg').textContent = t; $('loginMsg').className = 'msg' + (err ? ' err' : ''); }
+  $('sendBtn').onclick = function () {
+    var email = $('email').value.trim();
+    if (!email) return loginMsg('請輸入 Email', true);
+    $('sendBtn').disabled = true; loginMsg('寄送中…');
+    call('requestCode', email).then(function (r) {
+      $('sendBtn').disabled = false; loginMsg(r.msg, !r.ok);
+      if (r.ok) { $('step1').classList.add('hidden'); $('step2').classList.remove('hidden'); $('code').value = ''; $('code').focus(); }
+    }).catch(function (e) { $('sendBtn').disabled = false; loginMsg(msgOf(e), true); });
+  };
+  $('backBtn').onclick = function () { showLogin(''); };
+  $('verifyBtn').onclick = function () {
+    $('verifyBtn').disabled = true; loginMsg('驗證中…');
+    call('verifyCode', $('email').value.trim(), $('code').value.trim()).then(function (r) {
+      $('verifyBtn').disabled = false;
+      if (!r.ok) return loginMsg(r.msg, true);
+      S.token = r.token; store(r.token); load();
+    }).catch(function (e) { $('verifyBtn').disabled = false; loginMsg(msgOf(e), true); });
+  };
+  $('email').onkeydown = function (e) { if (e.key === 'Enter') $('sendBtn').click(); };
+  $('code').onkeydown = function (e) { if (e.key === 'Enter') $('verifyBtn').click(); };
+  $('logoutBtn').onclick = function () {
+    var t = S.token; S.token = null; S.ctx = null; store(null);
+    if (t) call('logout', t).catch(function () {});
+    showLogin('已登出');
+  };
+
+  /* ---------- Candidate list ---------- */
+  function load(quiet) {
+    if (!quiet) { $('login').classList.add('hidden'); $('loading').classList.remove('hidden'); }
+    $('refreshBtn').disabled = true;
+    return gcall('getSurgeryContext', S.token).then(function (ctx) {
+      $('refreshBtn').disabled = false;
+      S.ctx = ctx;
+      $('whoName').textContent = ctx.user.name;
+      $('loading').classList.add('hidden'); $('app').classList.remove('hidden');
+      render();
+    }).catch(function (e) {
+      $('refreshBtn').disabled = false;
+      if (/沒有填寫手術紀錄的權限/.test(msgOf(e))) { store(null); S.token = null; return showLogin('這個帳號沒有填寫手術紀錄的權限'); }
+      fail(e);
+    });
+  }
+  function matches(c) {
+    if (S.sheet && c.sheet !== S.sheet) return false;
+    var terms = S.q.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) return true;
+    var text = [c.cat_id, c.get_date, c.color, c.remark, c.region, c.addr, c.complex, c.writer, c.catcher].join(' ').toLowerCase();
+    return terms.every(function (t) { return text.indexOf(t) >= 0; });
+  }
+  function render() {
+    var list = S.ctx.candidates, chips = $('sheetChips');
+    chips.textContent = '';
+    [['', '全部'], ['新竹市', '新竹市'], ['非新竹市', '非新竹市']].forEach(function (p) {
+      var n = list.filter(function (c) { return !p[0] || c.sheet === p[0]; }).length;
+      chips.appendChild(h('button', { class: 'chip' + (S.sheet === p[0] ? ' on' : ''), 'aria-pressed': S.sheet === p[0] ? 'true' : 'false',
+        onclick: function () { S.sheet = p[0]; render(); } }, p[1] + ' ' + n));
+    });
+    var rows = list.filter(matches), grid = $('grid');
+    grid.textContent = '';
+    $('count').textContent = '待手術 ' + list.length + ' 隻' + (rows.length !== list.length ? '，顯示 ' + rows.length + ' 隻' : '') + '（依捕捉日期，新的在前）';
+    rows.slice().sort(function (a, b) { return Number(b.cat_id) - Number(a.cat_id); }).forEach(function (c) {
+      var ph = h('div', { class: 'ph' }, c.has_photo ? '籠內照載入中…' : '沒有籠內照');
+      if (c.has_photo) {
+        if (S.thumbs[c.cat_id]) { ph.textContent = ''; ph.appendChild(h('img', { src: S.thumbs[c.cat_id], alt: c.cat_id + ' 籠內照' })); }
+        else { ph.setAttribute('data-cat', c.cat_id); if (S.queue.indexOf(c.cat_id) < 0) S.queue.push(c.cat_id); }
+      }
+      grid.appendChild(h('button', { class: 'card', onclick: function () { openForm(c); } }, ph,
+        h('div', { class: 'ci' },
+          h('div', { class: 'no' }, c.cat_id, h('span', { class: 'tag' }, c.sheet)),
+          h('div', { class: 'ln' }, '捕捉 ' + (c.get_date || '—') + '・' + (c.color || '花色未填') + (c.remark ? '（' + c.remark + '）' : '')),
+          h('div', { class: 'ln' }, [c.region, c.addr].filter(Boolean).join(' ') || '未填地址'),
+          h('div', { class: 'ln sub' }, '捕捉者：' + (c.catcher || c.writer || '—')))));
+    });
+    if (!rows.length) grid.appendChild(h('div', { class: 'empty' }, list.length ? '沒有符合搜尋的貓' : '目前沒有待手術的貓'));
+    grid.appendChild(h('button', { class: 'card none', onclick: function () { openForm(null); } },
+      h('div', { class: 'ph' }, '清單中沒有這隻貓？', h('br'), h('span', { class: 'sub' }, '選這裡以「以上皆非」送出'))));
+    pump();
+  }
+  /* Load cage photos in batches; the server only serves photos of cats on the pending list */
+  function pump() {
+    if (S.busy || !S.queue.length) return;
+    S.busy = true;
+    var batch = S.queue.splice(0, 12);
+    gcall('getSurgeryPhotos', S.token, batch, 320).then(function (m) {
+      S.busy = false;
+      batch.forEach(function (id) {
+        S.thumbs[id] = m[id] || '';
+        Array.prototype.forEach.call(document.querySelectorAll('[data-cat="' + id + '"]'), function (el) {
+          el.textContent = '';
+          if (m[id]) el.appendChild(h('img', { src: m[id], alt: id + ' 籠內照' })); else el.textContent = '籠內照無法載入';
+          el.removeAttribute('data-cat');
+        });
+      });
+      pump();
+    }).catch(function (e) { S.busy = false; if (msgOf(e).indexOf('AUTH_REQUIRED') >= 0) fail(e); });
+  }
+  $('q').oninput = function () { S.q = $('q').value.trim(); render(); };
+  $('refreshBtn').onclick = function () { load(true); };
+
+  /* ---------- Surgery form (same fields as the surgery Google Form) ---------- */
+  function seg(id, v) {
+    Array.prototype.forEach.call($(id).children, function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); b.setAttribute('aria-pressed', b.getAttribute('data-v') === v ? 'true' : 'false'); });
+  }
+  function segVal(id) { var b = $(id).querySelector('button.on'); return b ? b.getAttribute('data-v') : ''; }
+  Array.prototype.forEach.call(document.querySelectorAll('.seg'), function (box) {
+    Array.prototype.forEach.call(box.children, function (b) {
+      b.onclick = function () { seg(box.id, b.getAttribute('data-v')); box.classList.remove('bad'); if (S.cur) S.cur.dirty = true; syncForm(); };
+    });
+  });
+  /* Same rule as SFH.mergeChipNum: the typed digits replace the end of the suggested 15-digit number */
+  function mergeChip(base, num) {
+    base = String(base || ''); num = String(num || '');
+    if (base.length !== 15) return num.length === 15 ? num : '';
+    if (num.length > 15) return '';
+    return base.substring(0, 15 - num.length) + num;
+  }
+  function syncForm() {
+    var yes = segVal('segDo') === 'yes', female = segVal('segSex') === '母';
+    $('secSurgery').classList.toggle('hidden', !yes);
+    $('secRefund').classList.toggle('hidden', yes);
+    $('lbDate').textContent = yes ? '手術日期' : '退貨日期';
+    Array.prototype.forEach.call(document.querySelectorAll('.f.female'), function (el) { el.classList.toggle('hidden', !female); });
+    var chip = $('fChip').value.replace(/\D/g, ''), base = S.ctx.suggested_chip, merged = mergeChip(base, chip);
+    var hint = $('chipHint'); hint.textContent = '';
+    if (base) hint.appendChild(document.createTextNode('建議號碼 ' + base + '，可只輸入末幾碼。'));
+    if (chip) { hint.appendChild(h('br')); hint.appendChild(document.createTextNode('將寫入：')); hint.appendChild(h('b', null, merged || '號碼有誤')); }
+    $('dSubmit').textContent = yes ? '送出手術紀錄' : '送出退貨紀錄';
+  }
+  $('fChip').oninput = function () { $('fChip').value = $('fChip').value.replace(/\D/g, ''); $('fChip').classList.remove('bad'); if (S.cur) S.cur.dirty = true; syncForm(); };
+  ['fDate', 'fColor', 'fAbort', 'fRemark', 'fRefund'].forEach(function (id) { $(id).addEventListener('input', function () { $(id).classList.remove('bad'); if (S.cur) S.cur.dirty = true; }); });
+
+  function renderPhotos() {
+    var box = $('photos'); box.textContent = '';
+    [['body', '手術照（全身）'], ['head', '手術照（頭部）']].forEach(function (p) {
+      var ph = S.cur.photos[p[0]], cell = h('div', { class: 'pbox', id: 'ph_' + p[0] });
+      if (ph) {
+        cell.appendChild(h('img', { src: ph.url, alt: p[1] }));
+        cell.appendChild(h('button', { class: 'rm', 'aria-label': '移除' + p[1], onclick: function () { S.cur.photos[p[0]] = null; renderPhotos(); } }, '✕'));
+      } else {
+        cell.appendChild(document.createTextNode('＋ 拍照或選擇照片'));
+        var fi = h('input', { type: 'file', accept: 'image/*', 'aria-label': '選擇' + p[1] });
+        fi.onchange = function () { if (fi.files[0]) shrink(fi.files[0], p[0]); };
+        cell.appendChild(fi);
+      }
+      box.appendChild(h('div', null, cell, h('div', { class: 'pcap' }, p[1])));
+    });
+  }
+  function shrink(file, slot) {
+    var url = URL.createObjectURL(file), img = new Image(), cur = S.cur;
+    img.onload = function () {
+      var sc = Math.min(1, 1600 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      var data = cv.toDataURL('image/jpeg', 0.82);
+      URL.revokeObjectURL(url);
+      if (S.cur !== cur) return;
+      cur.photos[slot] = { url: data, mime: 'image/jpeg', data: data.split(',')[1] }; cur.dirty = true;
+      renderPhotos();
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); toast('這個檔案無法讀取，請改選 JPG 或 PNG 照片'); };
+    img.src = url;
+  }
+  function openForm(c) {
+    S.cur = { c: c, sid: uid(), photos: { body: null, head: null }, dirty: false, done: null };
+    $('dTitle').textContent = c ? '手術紀錄 ' + c.cat_id : '手術紀錄（以上皆非）';
+    var box = $('catBox'); box.textContent = '';
+    if (c) {
+      var big = h('button', { class: 'big', 'aria-label': '放大籠內照' }, c.has_photo ? '籠內照載入中…' : '沒有籠內照');
+      if (c.has_photo) {
+        if (S.thumbs[c.cat_id]) { big.textContent = ''; big.appendChild(h('img', { src: S.thumbs[c.cat_id], alt: c.cat_id + ' 籠內照' })); }
+        big.onclick = function () { zoom(c.cat_id); };
+        if (!S.thumbs[c.cat_id]) gcall('getSurgeryPhotos', S.token, [c.cat_id], 320).then(function (m) {
+          if (m[c.cat_id]) { S.thumbs[c.cat_id] = m[c.cat_id]; big.textContent = ''; big.appendChild(h('img', { src: m[c.cat_id], alt: c.cat_id + ' 籠內照' })); }
+        }).catch(function () {});
+      }
+      var dl = h('dl');
+      [['貓號', c.cat_id + '（' + c.sheet + '）'], ['捕捉日期', c.get_date], ['花色', c.color + (c.remark ? '（' + c.remark + '）' : '')],
+       ['地點', [c.region, c.addr, c.complex].filter(Boolean).join(' ')], ['捕捉者', c.catcher || c.writer], ['填表', c.writer]].forEach(function (p) {
+        dl.appendChild(h('dt', null, p[0])); dl.appendChild(h('dd', null, p[1] || '—'));
+      });
+      box.appendChild(big); box.appendChild(dl);
+      box.classList.remove('hidden');
+    } else {
+      box.appendChild(h('div', { class: 'sub' }, '待手術清單中找不到這隻貓時使用：資料會寫到「資料暫存」分頁，之後再由管理者整理（與手術表單選「以上皆非」相同）。'));
+    }
+    seg('segDo', 'yes'); seg('segSex', c && (c.gender === '公' || c.gender === '母') ? c.gender : ''); seg('segFeed', 'no');
+    $('fDate').value = S.ctx.today; $('fDate').max = S.ctx.today;
+    $('fColor').value = c ? c.color : ''; $('fChip').value = S.ctx.suggested_chip || '';
+    $('fAbort').value = '0'; $('fRemark').value = ''; $('fRefund').value = '';
+    Array.prototype.forEach.call(document.querySelectorAll('#dlg .bad'), function (el) { el.classList.remove('bad'); });
+    err('');
+    $('dForm').classList.remove('hidden'); $('dDone').classList.add('hidden');
+    $('dSubmit').classList.remove('hidden'); $('dCancel').textContent = '取消';
+    renderPhotos(); syncForm();
+    $('dlg').showModal(); $('dlg').scrollTop = 0;
+  }
+  function zoom(cat) {
+    var z = $('zoom'), img = z.querySelector('img');
+    img.src = S.thumbs[cat] || ''; z.classList.remove('hidden');
+    gcall('getSurgeryPhotos', S.token, [cat], 1200).then(function (m) { if (m[cat] && !z.classList.contains('hidden')) img.src = m[cat]; }).catch(function () {});
+  }
+  $('zoom').onclick = function () { $('zoom').classList.add('hidden'); };
+  function err(t) { $('dErr').textContent = t || ''; $('dErr').classList.toggle('hidden', !t); if (t) $('dErr').scrollIntoView({ block: 'nearest' }); }
+  function closeForm(force) {
+    if (!force && S.cur && !S.cur.done && S.cur.dirty && !confirm('尚未送出，確定要放棄這筆紀錄嗎？')) return;
+    S.cur = null;
+    if ($('dlg').open) $('dlg').close();
+  }
+  $('dCancel').onclick = function () { closeForm(false); };
+  $('dlg').addEventListener('cancel', function (e) { e.preventDefault(); closeForm(false); });
+  $('doneBtn').onclick = function () { closeForm(true); };
+
+  $('dSubmit').onclick = function () {
+    var yes = segVal('segDo') === 'yes', missing = [], bad = [];
+    var date = $('fDate').value, sex = segVal('segSex'), chip = $('fChip').value.replace(/\D/g, '');
+    if (!date) { missing.push(yes ? '手術日期' : '退貨日期'); bad.push('fDate'); }
+    else if (date > S.ctx.today) { missing.push('日期不能是未來'); bad.push('fDate'); }
+    if (!sex) { missing.push('性別'); bad.push('segSex'); }
+    if (yes) {
+      if (!chip) { missing.push('晶片編號'); bad.push('fChip'); }
+      else if (!mergeChip(S.ctx.suggested_chip, chip)) { missing.push('晶片編號（號碼有誤）'); bad.push('fChip'); }
+      if (!S.cur.photos.body) { missing.push('手術照（全身）'); bad.push('ph_body'); }
+      if (!S.cur.photos.head) { missing.push('手術照（頭部）'); bad.push('ph_head'); }
+    } else if (!$('fRefund').value.trim()) { missing.push('退貨原因'); bad.push('fRefund'); }
+    Array.prototype.forEach.call(document.querySelectorAll('#dlg .bad'), function (el) { el.classList.remove('bad'); });
+    bad.forEach(function (id) { if ($(id)) $(id).classList.add('bad'); });
+    if (missing.length) return err('請補上：' + missing.join('、'));
+    err('');
+    var c = S.cur.c, female = sex === '母';
+    var payload = {
+      submission_id: S.cur.sid, cat_id: c ? c.cat_id : '', do_surgery: yes, date: date, gender: sex,
+      color: c && $('fColor').value.trim() === c.color ? '' : $('fColor').value.trim()
+    };
+    if (yes) {
+      payload.chip = chip; payload.remark = $('fRemark').value;
+      payload.feeding = female && segVal('segFeed') === 'yes';
+      payload.abortion = female ? Math.max(0, parseInt($('fAbort').value, 10) || 0) : 0;
+      payload.photo_body = { mime: S.cur.photos.body.mime, data: S.cur.photos.body.data };
+      payload.photo_head = { mime: S.cur.photos.head.mime, data: S.cur.photos.head.data };
+    } else {
+      payload.refund_reason = $('fRefund').value;
+    }
+    var cur = S.cur;
+    $('dSubmit').disabled = true; $('dSubmit').textContent = '送出中…';
+    gcall('submitSurgery', S.token, payload).then(function (r) {
+      $('dSubmit').disabled = false; syncForm();
+      if (!r.ok) return S.cur === cur ? err(r.msg) : toast(r.msg);
+      cur.done = r;
+      if (S.cur === cur) {
+        $('dForm').classList.add('hidden'); $('dDone').classList.remove('hidden');
+        $('dSubmit').classList.add('hidden'); $('dCancel').textContent = '關閉';
+        $('doneTitle').textContent = r.refund ? '已送出退貨紀錄' : '已送出手術紀錄';
+        $('doneSum').textContent = (r.cat_id ? '貓號 ' + r.cat_id : '以上皆非（寫入資料暫存）') +
+          (r.refund ? '' : '\n晶片編號 ' + r.chip + '\n手術日期 ' + r.date);
+      }
+      load(true);   // the cat leaves the list and the suggested chip number moves on
+    }).catch(function (e) {
+      $('dSubmit').disabled = false; syncForm();
+      if (msgOf(e).indexOf('AUTH_REQUIRED') >= 0) return fail(e);
+      if (S.cur === cur) err('送出失敗：' + msgOf(e) + '\n可以再按一次送出，不會重複建檔。');
+    });
+  };
+
+  /* ---------- Startup ---------- */
+  S.token = stored();
+  if (S.token) load(); else showLogin('');
+})();
+</script>
+</body>
+</html>

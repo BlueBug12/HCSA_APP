@@ -68,6 +68,8 @@
   @media (min-width: 721px) { .tabs .sep { display: none; } }
   .tabs button { border: 0; background: transparent; padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
   .tabs button.on { background: var(--ink); color: #fff; }
+  .tabs .tablink { padding: 6px 12px; border-radius: 999px; white-space: nowrap; color: var(--accent); text-decoration: none; }
+  @media (max-width: 720px) { .tabs .tablink { padding: 12px 14px; font-size: 16px; } }
   #refreshBtn { white-space: nowrap; padding: 6px 10px; }
   #refreshBtn:disabled { animation: spin-fade 1s ease-in-out infinite alternate; }
   @keyframes spin-fade { from { opacity: .4; } to { opacity: .9; } }
@@ -728,6 +730,8 @@
       prep(d);
       S.cur = 0; S.f = {}; S.q = ''; $('q').value = '';
       $('loading').classList.add('hidden'); $('app').classList.remove('hidden');
+      // surgery-only accounts (醫師) use the surgery site
+      if (S.user.canSurgery && !S.user.canView && !S.user.canAdd) { location.replace('surgery.html'); return; }
       renderTabs(); showView();
       // add-only users go straight to the trapping record form
       if (!S.user.canView && !$('addDlg').open) $('addBtn').click();
@@ -881,6 +885,7 @@
         S.view = v[0]; closeMenu(); renderTabs(); showView();
       } }, v[1]));
     });
+    if (S.user.canSurgery) t.appendChild(h('a', { class: 'tablink', href: 'surgery.html', target: '_self' }, '手術紀錄 ↗'));
     t.appendChild(h('div', { class: 'mwho' }, h('span', null, $('whoName').textContent),
       h('button', { onclick: function () { closeMenu(); $('logoutBtn').click(); } }, '登出')));
     $('menuCur').textContent = cur;
