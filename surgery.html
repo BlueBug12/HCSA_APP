@@ -58,7 +58,6 @@
   .card .no { font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
   .tag { display: inline-block; background: var(--soft); border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 400; }
   .card .ln { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .card.none .ph { aspect-ratio: auto; padding: 28px 12px; font-size: 15px; color: var(--ink); text-align: center; }
   .empty { text-align: center; color: var(--muted); padding: 60px 0; }
 
   dialog { border: 0; padding: 0; border-radius: var(--radius); width: min(760px, 100vw); max-height: 100vh; max-height: 100dvh; background: var(--card); color: var(--ink); }
@@ -383,8 +382,6 @@
           h('div', { class: 'ln sub' }, '捕捉者：' + (c.catcher || c.writer || '—')))));
     });
     if (!rows.length) grid.appendChild(h('div', { class: 'empty' }, list.length ? '沒有符合搜尋的貓' : '目前沒有待手術的貓'));
-    grid.appendChild(h('button', { class: 'card none', onclick: function () { openForm(null); } },
-      h('div', { class: 'ph' }, '清單中沒有這隻貓？', h('br'), h('span', { class: 'sub' }, '選這裡以「以上皆非」送出'))));
     pump();
   }
   /* Photo slot filled by the batch loader; kind = cage / body / head */
@@ -490,7 +487,7 @@
   }
   function openForm(c) {
     S.cur = { c: c, sid: uid(), photos: { body: null, head: null }, dirty: false, done: null };
-    $('dTitle').textContent = c ? '手術紀錄 ' + c.cat_id : '手術紀錄（以上皆非）';
+    $('dTitle').textContent = '手術紀錄 ' + c.cat_id;
     var box = $('catBox'); box.textContent = '';
     if (c) {
       var big = h('button', { class: 'big', 'aria-label': '放大籠內照' }, c.has_photo ? '籠內照載入中…' : '沒有籠內照');
@@ -509,12 +506,10 @@
       });
       box.appendChild(big); box.appendChild(dl);
       box.classList.remove('hidden');
-    } else {
-      box.appendChild(h('div', { class: 'sub' }, '待手術清單中找不到這隻貓時使用：資料會寫到「資料暫存」分頁，之後再由管理者整理（與手術表單選「以上皆非」相同）。'));
     }
-    seg('segDo', 'yes'); seg('segSex', c && (c.gender === '公' || c.gender === '母') ? c.gender : ''); seg('segFeed', 'no');
+    seg('segDo', 'yes'); seg('segSex', (c.gender === '公' || c.gender === '母') ? c.gender : ''); seg('segFeed', 'no');
     $('fDate').value = S.ctx.today; $('fDate').max = S.ctx.today;
-    $('fColor').value = c ? c.color : ''; $('fChip').value = S.ctx.suggested_chip || '';
+    $('fColor').value = c.color; $('fChip').value = S.ctx.suggested_chip || '';
     $('fAbort').value = '0'; $('fRemark').value = ''; $('fRefund').value = '';
     Array.prototype.forEach.call(document.querySelectorAll('#dlg .bad'), function (el) { el.classList.remove('bad'); });
     err('');
@@ -558,8 +553,8 @@
     err('');
     var c = S.cur.c, female = sex === '母';
     var payload = {
-      submission_id: S.cur.sid, cat_id: c ? c.cat_id : '', do_surgery: yes, date: date, gender: sex,
-      color: c && $('fColor').value.trim() === c.color ? '' : $('fColor').value.trim()
+      submission_id: S.cur.sid, cat_id: c.cat_id, do_surgery: yes, date: date, gender: sex,
+      color: $('fColor').value.trim() === c.color ? '' : $('fColor').value.trim()
     };
     if (yes) {
       payload.chip = chip; payload.remark = $('fRemark').value;
@@ -580,7 +575,7 @@
         $('dForm').classList.add('hidden'); $('dDone').classList.remove('hidden');
         $('dSubmit').classList.add('hidden'); $('dCancel').textContent = '關閉';
         $('doneTitle').textContent = r.refund ? '已送出退貨紀錄' : '已送出手術紀錄';
-        $('doneSum').textContent = (r.cat_id ? '貓號 ' + r.cat_id : '以上皆非（寫入資料暫存）') +
+        $('doneSum').textContent = '貓號 ' + r.cat_id +
           (r.refund ? '' : '\n晶片編號 ' + r.chip + '\n手術日期 ' + r.date);
       }
       S.hist = null;
