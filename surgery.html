@@ -338,7 +338,7 @@
     return gcall('getSurgeryContext', S.token).then(function (ctx) {
       $('refreshBtn').disabled = false;
       S.ctx = ctx;
-      $('whoName').textContent = ctx.user.name + (ctx.user.role ? '（' + ctx.user.role + '）' : '');
+      $('whoName').textContent = ctx.user.name + (ctx.admin ? '（管理者）' : '');   // only 管理者 is marked
       $('loading').classList.add('hidden'); $('app').classList.remove('hidden');
       render();
     }).catch(function (e) {
