@@ -730,7 +730,7 @@
       prep(d);
       S.cur = 0; S.f = {}; S.q = ''; $('q').value = '';
       $('loading').classList.add('hidden'); $('app').classList.remove('hidden');
-      // surgery-only accounts (醫師) use the surgery site
+      // accounts with only a 手術權限 (no app 權限) use the surgery site
       if (S.user.canSurgery && !S.user.canView && !S.user.canAdd) { location.replace('surgery.html'); return; }
       renderTabs(); showView();
       // add-only users go straight to the trapping record form

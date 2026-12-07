@@ -96,6 +96,23 @@
   .done { text-align: center; padding: 30px 10px; }
   .done h3 { font-size: 20px; margin: 0 0 10px; }
   .done .sum { white-space: pre-line; color: var(--ink); margin-bottom: 18px; }
+  .vtabs { display: flex; gap: 4px; flex: 1; }
+  .vtabs button { border: 0; background: transparent; padding: 6px 14px; border-radius: 999px; font-size: 16px; font-weight: 600; white-space: nowrap; }
+  .vtabs button.on { background: var(--ink); color: #fff; }
+  .more { display: block; margin: 16px auto 0; }
+  .badge { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+  .badge.edit { background: #e6f2e7; color: var(--ok); }
+  .badge.ref { background: #fbe9e7; color: var(--danger); }
+  .hphotos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .hphotos figure { margin: 0; }
+  .hphotos .box { aspect-ratio: 1; background: var(--soft); border-radius: 10px; overflow: hidden; display: grid; place-items: center; color: var(--muted); font-size: 12px; padding: 0; border: 0; width: 100%; }
+  .hphotos .box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .hphotos figcaption { font-size: 12px; color: var(--muted); text-align: center; margin-top: 4px; }
+  .hnote { margin-bottom: 10px; }
+  .kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 16px; }
+  .kv div span { display: block; font-size: 12px; color: var(--muted); }
+  .kv div b { font-weight: 400; overflow-wrap: anywhere; }
+  .kv .wide { grid-column: 1 / -1; }
   #zoom { position: fixed; inset: 0; background: rgba(0,0,0,.9); z-index: 50; display: grid; place-items: center; }
   #zoom img { max-width: 100vw; max-height: 100dvh; object-fit: contain; }
   #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; background: var(--ink); color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 14px; max-width: 90vw; }
@@ -121,18 +138,21 @@
 <section id="app" class="hidden">
   <header>
     <div class="top">
-      <h1>待手術清單</h1>
+      <nav class="vtabs" id="vtabs" aria-label="分頁">
+        <button data-v="pending" class="on">待手術</button><button data-v="history">手術紀錄</button>
+      </nav>
       <button id="refreshBtn" aria-label="重新整理">⟳</button>
       <div class="who"><span id="whoName"></span><button id="logoutBtn">登出</button></div>
     </div>
     <div class="bar">
       <input id="q" type="search" placeholder="搜尋貓號、地址、花色、捕捉者…">
-      <div class="chips" id="sheetChips" role="group" aria-label="地區"></div>
+      <div class="chips" id="sheetChips" role="group" aria-label="篩選"></div>
     </div>
     <div class="count" id="count"></div>
   </header>
   <main>
     <div class="grid" id="grid"></div>
+    <button class="more hidden" id="moreBtn">載入更多</button>
   </main>
 </section>
 <div class="empty" id="loading">載入中…</div>
@@ -180,6 +200,37 @@
     <div class="done"><h3 id="doneTitle">已送出</h3><div class="sum" id="doneSum"></div><button id="doneBtn" class="primary">回到待手術清單</button></div>
   </div>
 </dialog>
+<dialog id="hdlg">
+  <div class="dhead">
+    <h2 id="hTitle">手術紀錄</h2>
+    <button id="hEdit" class="hidden">修改</button>
+    <button id="hCancel" class="hidden">取消</button>
+    <button id="hSave" class="primary hidden">儲存</button>
+    <button id="hClose" aria-label="關閉">✕</button>
+  </div>
+  <div class="dbody">
+    <div class="aerr hidden" id="hErr" role="alert"></div>
+    <div class="hnote sub" id="hNote"></div>
+    <div class="hphotos" id="hPhotos"></div>
+    <div id="hView"></div>
+    <div id="hForm" class="hidden">
+      <div class="sec">
+        <div class="fields">
+          <div class="f req" id="heDateBox"><label for="heDate">手術日期</label><input id="heDate" type="date"></div>
+          <div class="f req"><span class="lb" id="lbHeSex">性別</span>
+            <div class="seg" id="segHeSex" role="group" aria-labelledby="lbHeSex"><button data-v="公">公</button><button data-v="母">母</button></div></div>
+          <div class="f"><label for="heColor">花色</label><input id="heColor" maxlength="20"></div>
+          <div class="f req sonly"><label for="heChip">晶片編號</label><input id="heChip" inputmode="numeric" maxlength="15" autocomplete="off"><div class="hint">完整 15 碼</div></div>
+          <div class="f hfemale sonly"><span class="lb" id="lbHeFeed">哺乳</span>
+            <div class="seg" id="segHeFeed" role="group" aria-labelledby="lbHeFeed"><button data-v="no">否</button><button data-v="yes">是</button></div></div>
+          <div class="f hfemale sonly"><label for="heAbort">引產隻數</label><input id="heAbort" type="number" min="0" max="20" inputmode="numeric"></div>
+          <div class="f wide"><label for="heRemark" id="lbHeRemark">備註</label><textarea id="heRemark" rows="2"></textarea></div>
+        </div>
+        <div class="f wide sonly" style="margin-top:12px"><span class="lb">換手術照（不換就不用選）</span><div class="photos" id="hePhotos"></div></div>
+      </div>
+    </div>
+  </div>
+</dialog>
 <div id="zoom" class="hidden"><img alt="放大照片"></div>
 <div id="toast" class="hidden" role="status"></div>
 
@@ -190,7 +241,9 @@
   var API_URL = 'https://script.google.com/macros/s/AKfycbyqnrIfR2uG4ZCXHZwRE8Ir3WcOu5edWXxli4EagOMGhvPiQieYE1WlafgwbYLzYssHEw/exec';
   var GET_API_URL = 'https://script.google.com/macros/s/AKfycby5XLu_y5wJHFBWwKn-EFjgx_bpAqsd9FWFB0Ya2ombpWoAsuboPiOhQoCpwcdAVBz6/exec';
   var TOKEN_KEY = 'tnr_token';
-  var S = { token: null, ctx: null, sheet: '', q: '', thumbs: {}, queue: [], busy: false, cur: null };
+  var S = { token: null, ctx: null, view: 'pending', sheet: '', hf: '', q: '', thumbs: {}, queue: [], busy: false, cur: null,
+            hist: null, histLoading: false, shown: 24, ed: null };
+  var PAGE = 24;
 
   function $(id) { return document.getElementById(id); }
   function h(tag, attrs) {
@@ -246,6 +299,7 @@
   /* ---------- Login (same OTP login and token as the main app) ---------- */
   function showLogin(msg) {
     if ($('dlg').open) $('dlg').close();
+    if ($('hdlg').open) $('hdlg').close();
     $('app').classList.add('hidden'); $('loading').classList.add('hidden');
     $('login').classList.remove('hidden');
     $('step1').classList.remove('hidden'); $('step2').classList.add('hidden');
@@ -285,7 +339,7 @@
     return gcall('getSurgeryContext', S.token).then(function (ctx) {
       $('refreshBtn').disabled = false;
       S.ctx = ctx;
-      $('whoName').textContent = ctx.user.name;
+      $('whoName').textContent = ctx.user.name + (ctx.user.role ? '（' + ctx.user.role + '）' : '');
       $('loading').classList.add('hidden'); $('app').classList.remove('hidden');
       render();
     }).catch(function (e) {
@@ -302,6 +356,13 @@
     return terms.every(function (t) { return text.indexOf(t) >= 0; });
   }
   function render() {
+    Array.prototype.forEach.call($('vtabs').children, function (b) {
+      var on = b.getAttribute('data-v') === S.view;
+      b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false');
+      if (b.getAttribute('data-v') === 'pending') b.textContent = '待手術 ' + S.ctx.candidates.length;
+    });
+    if (S.view === 'history') return renderHistory();
+    $('moreBtn').classList.add('hidden');
     var list = S.ctx.candidates, chips = $('sheetChips');
     chips.textContent = '';
     [['', '全部'], ['新竹市', '新竹市'], ['非新竹市', '非新竹市']].forEach(function (p) {
@@ -313,11 +374,7 @@
     grid.textContent = '';
     $('count').textContent = '待手術 ' + list.length + ' 隻' + (rows.length !== list.length ? '，顯示 ' + rows.length + ' 隻' : '') + '（依捕捉日期，新的在前）';
     rows.slice().sort(function (a, b) { return Number(b.cat_id) - Number(a.cat_id); }).forEach(function (c) {
-      var ph = h('div', { class: 'ph' }, c.has_photo ? '籠內照載入中…' : '沒有籠內照');
-      if (c.has_photo) {
-        if (S.thumbs[c.cat_id]) { ph.textContent = ''; ph.appendChild(h('img', { src: S.thumbs[c.cat_id], alt: c.cat_id + ' 籠內照' })); }
-        else { ph.setAttribute('data-cat', c.cat_id); if (S.queue.indexOf(c.cat_id) < 0) S.queue.push(c.cat_id); }
-      }
+      var ph = thumbBox('cage', c.cat_id, c.has_photo, 'ph', '籠內照');
       grid.appendChild(h('button', { class: 'card', onclick: function () { openForm(c); } }, ph,
         h('div', { class: 'ci' },
           h('div', { class: 'no' }, c.cat_id, h('span', { class: 'tag' }, c.sheet)),
@@ -330,26 +387,41 @@
       h('div', { class: 'ph' }, '清單中沒有這隻貓？', h('br'), h('span', { class: 'sub' }, '選這裡以「以上皆非」送出'))));
     pump();
   }
-  /* Load cage photos in batches; the server only serves photos of cats on the pending list */
+  /* Photo slot filled by the batch loader; kind = cage / body / head */
+  function thumbBox(kind, cat, has, cls, label) {
+    var k = kind + ':' + cat, el = h('div', { class: cls }, has ? label + '載入中…' : '沒有' + label);
+    if (!has) return el;
+    if (S.thumbs[k]) { el.textContent = ''; el.appendChild(h('img', { src: S.thumbs[k], alt: cat + ' ' + label })); }
+    else if (S.thumbs[k] === '') el.textContent = label + '無法載入';
+    else { el.setAttribute('data-ph', k); el.setAttribute('data-label', label); if (S.queue.indexOf(k) < 0) S.queue.push(k); }
+    return el;
+  }
   function pump() {
     if (S.busy || !S.queue.length) return;
     S.busy = true;
-    var batch = S.queue.splice(0, 12);
-    gcall('getSurgeryPhotos', S.token, batch, 320).then(function (m) {
+    var kind = S.queue[0].split(':')[0], batch = [];
+    S.queue = S.queue.filter(function (k) { if (batch.length < 12 && k.split(':')[0] === kind) { batch.push(k); return false; } return true; });
+    var ids = batch.map(function (k) { return k.split(':')[1]; });
+    gcall('getSurgeryPhotos', S.token, ids, 320, kind).then(function (m) {
       S.busy = false;
-      batch.forEach(function (id) {
-        S.thumbs[id] = m[id] || '';
-        Array.prototype.forEach.call(document.querySelectorAll('[data-cat="' + id + '"]'), function (el) {
+      batch.forEach(function (k) {
+        var id = k.split(':')[1];
+        S.thumbs[k] = m[id] || '';
+        Array.prototype.forEach.call(document.querySelectorAll('[data-ph="' + k + '"]'), function (el) {
           el.textContent = '';
-          if (m[id]) el.appendChild(h('img', { src: m[id], alt: id + ' 籠內照' })); else el.textContent = '籠內照無法載入';
-          el.removeAttribute('data-cat');
+          if (m[id]) el.appendChild(h('img', { src: m[id], alt: id + ' ' + el.getAttribute('data-label') })); else el.textContent = el.getAttribute('data-label') + '無法載入';
+          el.removeAttribute('data-ph');
         });
       });
       pump();
     }).catch(function (e) { S.busy = false; if (msgOf(e).indexOf('AUTH_REQUIRED') >= 0) fail(e); });
   }
-  $('q').oninput = function () { S.q = $('q').value.trim(); render(); };
-  $('refreshBtn').onclick = function () { load(true); };
+  $('q').oninput = function () { S.q = $('q').value.trim(); S.shown = PAGE; render(); };
+  $('refreshBtn').onclick = function () { S.hist = null; load(true); };
+  Array.prototype.forEach.call($('vtabs').children, function (b) {
+    b.onclick = function () { S.view = b.getAttribute('data-v'); S.shown = PAGE; $('q').value = ''; S.q = ''; render(); };
+  });
+  $('moreBtn').onclick = function () { S.shown += PAGE; render(); };
 
   /* ---------- Surgery form (same fields as the surgery Google Form) ---------- */
   function seg(id, v) {
@@ -399,20 +471,22 @@
       box.appendChild(h('div', null, cell, h('div', { class: 'pcap' }, p[1])));
     });
   }
-  function shrink(file, slot) {
-    var url = URL.createObjectURL(file), img = new Image(), cur = S.cur;
+  function shrinkTo(file, done) {
+    var url = URL.createObjectURL(file), img = new Image();
     img.onload = function () {
       var sc = Math.min(1, 1600 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
       cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
       cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
       var data = cv.toDataURL('image/jpeg', 0.82);
       URL.revokeObjectURL(url);
-      if (S.cur !== cur) return;
-      cur.photos[slot] = { url: data, mime: 'image/jpeg', data: data.split(',')[1] }; cur.dirty = true;
-      renderPhotos();
+      done({ url: data, mime: 'image/jpeg', data: data.split(',')[1] });
     };
     img.onerror = function () { URL.revokeObjectURL(url); toast('這個檔案無法讀取，請改選 JPG 或 PNG 照片'); };
     img.src = url;
+  }
+  function shrink(file, slot) {
+    var cur = S.cur;
+    shrinkTo(file, function (d) { if (S.cur !== cur) return; cur.photos[slot] = d; cur.dirty = true; renderPhotos(); });
   }
   function openForm(c) {
     S.cur = { c: c, sid: uid(), photos: { body: null, head: null }, dirty: false, done: null };
@@ -421,10 +495,11 @@
     if (c) {
       var big = h('button', { class: 'big', 'aria-label': '放大籠內照' }, c.has_photo ? '籠內照載入中…' : '沒有籠內照');
       if (c.has_photo) {
-        if (S.thumbs[c.cat_id]) { big.textContent = ''; big.appendChild(h('img', { src: S.thumbs[c.cat_id], alt: c.cat_id + ' 籠內照' })); }
-        big.onclick = function () { zoom(c.cat_id); };
-        if (!S.thumbs[c.cat_id]) gcall('getSurgeryPhotos', S.token, [c.cat_id], 320).then(function (m) {
-          if (m[c.cat_id]) { S.thumbs[c.cat_id] = m[c.cat_id]; big.textContent = ''; big.appendChild(h('img', { src: m[c.cat_id], alt: c.cat_id + ' 籠內照' })); }
+        var tk = 'cage:' + c.cat_id;
+        if (S.thumbs[tk]) { big.textContent = ''; big.appendChild(h('img', { src: S.thumbs[tk], alt: c.cat_id + ' 籠內照' })); }
+        big.onclick = function () { zoom(c.cat_id, 'cage'); };
+        if (!S.thumbs[tk]) gcall('getSurgeryPhotos', S.token, [c.cat_id], 320, 'cage').then(function (m) {
+          if (m[c.cat_id]) { S.thumbs[tk] = m[c.cat_id]; big.textContent = ''; big.appendChild(h('img', { src: m[c.cat_id], alt: c.cat_id + ' 籠內照' })); }
         }).catch(function () {});
       }
       var dl = h('dl');
@@ -448,10 +523,11 @@
     renderPhotos(); syncForm();
     $('dlg').showModal(); $('dlg').scrollTop = 0;
   }
-  function zoom(cat) {
+  function zoom(cat, kind) {
+    kind = kind || 'cage';
     var z = $('zoom'), img = z.querySelector('img');
-    img.src = S.thumbs[cat] || ''; z.classList.remove('hidden');
-    gcall('getSurgeryPhotos', S.token, [cat], 1200).then(function (m) { if (m[cat] && !z.classList.contains('hidden')) img.src = m[cat]; }).catch(function () {});
+    img.src = S.thumbs[kind + ':' + cat] || ''; z.classList.remove('hidden');
+    gcall('getSurgeryPhotos', S.token, [cat], 1200, kind).then(function (m) { if (m[cat] && !z.classList.contains('hidden')) img.src = m[cat]; }).catch(function () {});
   }
   $('zoom').onclick = function () { $('zoom').classList.add('hidden'); };
   function err(t) { $('dErr').textContent = t || ''; $('dErr').classList.toggle('hidden', !t); if (t) $('dErr').scrollIntoView({ block: 'nearest' }); }
@@ -507,11 +583,184 @@
         $('doneSum').textContent = (r.cat_id ? '貓號 ' + r.cat_id : '以上皆非（寫入資料暫存）') +
           (r.refund ? '' : '\n晶片編號 ' + r.chip + '\n手術日期 ' + r.date);
       }
+      S.hist = null;
       load(true);   // the cat leaves the list and the suggested chip number moves on
     }).catch(function (e) {
       $('dSubmit').disabled = false; syncForm();
       if (msgOf(e).indexOf('AUTH_REQUIRED') >= 0) return fail(e);
       if (S.cur === cur) err('送出失敗：' + msgOf(e) + '\n可以再按一次送出，不會重複建檔。');
+    });
+  };
+
+
+  /* ---------- Surgery history: view; 醫生 edit within edit_days, 管理者 edit everything ---------- */
+  function loadHistory() {
+    if (S.histLoading) return;
+    S.histLoading = true;
+    gcall('getSurgeryHistory', S.token).then(function (r) {
+      S.histLoading = false; S.hist = r.records;
+      if (S.view === 'history') render();
+    }).catch(function (e) { S.histLoading = false; fail(e); });
+  }
+  function catNum(r) { return Number(r.cat_id) || 0; }
+  function histMatches(r) {
+    if (S.hf === 'edit' && !r.editable) return false;
+    if (S.hf === 'refund' && !r.refund) return false;
+    if (S.hf === 'hc' && r.sheet !== '新竹市') return false;
+    if (S.hf === 'nhc' && r.sheet !== '非新竹市') return false;
+    var terms = S.q.toLowerCase().split(/\s+/).filter(Boolean);
+    var text = [r.cat_id, r.sdate, r.chip, r.gender, r.color, r.s_remark, r.region, r.addr, r.catcher].join(' ').toLowerCase();
+    return terms.every(function (t) { return text.indexOf(t) >= 0; });
+  }
+  function renderHistory() {
+    var grid = $('grid'), chips = $('sheetChips');
+    grid.textContent = ''; chips.textContent = '';
+    if (!S.hist) { $('count').textContent = '手術紀錄載入中…'; $('moreBtn').classList.add('hidden'); loadHistory(); return; }
+    var opts = [['', '全部'], ['edit', S.ctx.admin ? '可修改' : '可修改（最近 ' + S.ctx.edit_days + ' 天）'], ['hc', '新竹市'], ['nhc', '非新竹市'], ['refund', '退貨']];
+    opts.forEach(function (p) {
+      var keep = S.hf; S.hf = p[0];
+      var n = S.hist.filter(function (r) { var q = S.q; S.q = ''; var m = histMatches(r); S.q = q; return m; }).length;
+      S.hf = keep;
+      chips.appendChild(h('button', { class: 'chip' + (S.hf === p[0] ? ' on' : ''), 'aria-pressed': S.hf === p[0] ? 'true' : 'false',
+        onclick: function () { S.hf = p[0]; S.shown = PAGE; render(); } }, p[1] + ' ' + n));
+    });
+    var rows = S.hist.filter(histMatches).sort(function (a, b) { return catNum(b) - catNum(a); });
+    $('count').textContent = '共 ' + rows.length + ' 筆（新的貓號在前）';
+    rows.slice(0, S.shown).forEach(function (r) {
+      var ph = r.has.body ? thumbBox('body', r.cat_id, true, 'ph', '手術照') : thumbBox('cage', r.cat_id, r.has.cage, 'ph', '籠內照');
+      grid.appendChild(h('button', { class: 'card', onclick: function () { openRecord(r); } }, ph,
+        h('div', { class: 'ci' },
+          h('div', { class: 'no' }, r.cat_id, r.refund ? h('span', { class: 'badge ref' }, '退貨') : r.editable ? h('span', { class: 'badge edit' }, '可修改') : h('span', { class: 'tag' }, r.sheet)),
+          h('div', { class: 'ln' }, r.refund ? '退貨・' + (r.s_remark || '未填原因') : '手術 ' + (r.sdate || '—') + '・' + (r.gender || '性別未填') + '・' + (r.color || '花色未填')),
+          h('div', { class: 'ln sub' }, r.refund ? (r.gender || '') + ' ' + (r.color || '') : '晶片 ' + (r.chip || '—')),
+          h('div', { class: 'ln sub' }, [r.region, r.addr].filter(Boolean).join(' ') || '未填地址'))));
+    });
+    if (!rows.length) grid.appendChild(h('div', { class: 'empty' }, S.hist.length ? '沒有符合條件的紀錄' : '還沒有手術紀錄'));
+    $('moreBtn').classList.toggle('hidden', rows.length <= S.shown);
+    pump();
+  }
+  /* 紮日 is M/D; the year follows SFH.getROCYear (more than 60 days ahead means last year) */
+  function isoOf(md) {
+    var m = /^(\d{1,2})\/(\d{1,2})$/.exec(String(md || '').trim());
+    if (!m) return '';
+    var t = S.ctx.today.split('-').map(Number), now = new Date(t[0], t[1] - 1, t[2]), y = t[0];
+    if ((new Date(y, m[1] - 1, m[2]) - now) / 86400000 > 60) y--;
+    return y + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2);
+  }
+  function openRecord(r) {
+    S.ed = { r: r, editing: false, sid: null, photos: { body: null, head: null } };
+    renderRecord();
+    $('hdlg').showModal(); $('hdlg').scrollTop = 0;
+  }
+  function renderRecord() {
+    var r = S.ed.r, editing = S.ed.editing;
+    $('hTitle').textContent = (r.refund ? '退貨紀錄 ' : '手術紀錄 ') + r.cat_id;
+    $('hEdit').classList.toggle('hidden', editing || !r.editable);
+    $('hSave').classList.toggle('hidden', !editing); $('hCancel').classList.toggle('hidden', !editing);
+    $('hNote').textContent = r.editable ? (S.ctx.admin ? '管理者可修改所有手術資料。' : '手術日期在最近 ' + S.ctx.edit_days + ' 天內，可以修改。')
+      : (r.refund ? '退貨紀錄只有管理者可以修改。' : '超過 ' + S.ctx.edit_days + ' 天的手術資料只有管理者可以修改。');
+    hErr('');
+    var ph = $('hPhotos'); ph.textContent = '';
+    [['cage', '籠內照'], ['body', '手術照（全身）'], ['head', '手術照（頭部）']].forEach(function (p) {
+      if (r.refund && p[0] !== 'cage') return;
+      var box = thumbBox(p[0], r.cat_id, r.has[p[0]], 'box', p[1]);
+      var btn = h('button', { class: 'box', 'aria-label': '放大' + p[1], onclick: function () { if (r.has[p[0]]) zoom(r.cat_id, p[0]); } });
+      while (box.firstChild) btn.appendChild(box.firstChild);
+      if (box.getAttribute('data-ph')) { btn.setAttribute('data-ph', box.getAttribute('data-ph')); btn.setAttribute('data-label', p[1]); }
+      ph.appendChild(h('figure', null, btn, h('figcaption', null, p[1])));
+    });
+    pump();
+    $('hView').classList.toggle('hidden', editing); $('hForm').classList.toggle('hidden', !editing);
+    if (!editing) {
+      var kv = h('div', { class: 'kv' });
+      var items = r.refund
+        ? [['狀態', '退貨'], ['性別', r.gender], ['花色', r.color], ['退貨原因', r.s_remark, 1]]
+        : [['手術日期', r.sdate], ['晶片編號', r.chip], ['性別', r.gender], ['花色', r.color], ['哺乳', r.feeding || '無'], ['引產', r.abortion || '無'], ['備註', r.s_remark, 1]];
+      items = items.concat([['捕捉日期', r.get_date], ['地點', [r.region, r.addr, r.complex].filter(Boolean).join(' ')], ['捕捉者', r.catcher], ['回置日期', r.r_date]]);
+      items.forEach(function (it) { kv.appendChild(h('div', { class: it[2] ? 'wide' : null }, h('span', null, it[0]), h('b', null, it[1] || '—'))); });
+      $('hView').textContent = ''; $('hView').appendChild(kv);
+      return;
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('#hForm .sonly'), function (el) { el.classList.toggle('hidden', r.refund); });
+    $('heDateBox').classList.toggle('hidden', r.refund);
+    $('lbHeRemark').textContent = r.refund ? '退貨原因' : '備註';
+    syncEdit();
+    renderEditPhotos();
+  }
+  function syncEdit() {
+    var female = segVal('segHeSex') === '母';
+    Array.prototype.forEach.call(document.querySelectorAll('#hForm .hfemale'), function (el) { el.classList.toggle('hidden', !female || S.ed.r.refund); });
+  }
+  Array.prototype.forEach.call(['segHeSex', 'segHeFeed'], function (id) {
+    Array.prototype.forEach.call($(id).children, function (b) { b.addEventListener('click', syncEdit); });
+  });
+  function renderEditPhotos() {
+    var box = $('hePhotos'); box.textContent = '';
+    [['body', '手術照（全身）'], ['head', '手術照（頭部）']].forEach(function (p) {
+      var ph = S.ed.photos[p[0]], cell = h('div', { class: 'pbox', id: 'hph_' + p[0] });
+      if (ph) {
+        cell.appendChild(h('img', { src: ph.url, alt: '新的' + p[1] }));
+        cell.appendChild(h('button', { class: 'rm', 'aria-label': '取消更換' + p[1], onclick: function () { S.ed.photos[p[0]] = null; renderEditPhotos(); } }, '✕'));
+      } else {
+        cell.appendChild(document.createTextNode('＋ 換新照片'));
+        var fi = h('input', { type: 'file', accept: 'image/*', 'aria-label': '選擇新的' + p[1] });
+        fi.onchange = function () { if (fi.files[0]) shrinkTo(fi.files[0], function (d) { if (S.ed) { S.ed.photos[p[0]] = d; renderEditPhotos(); } }); };
+        cell.appendChild(fi);
+      }
+      box.appendChild(h('div', null, cell, h('div', { class: 'pcap' }, p[1])));
+    });
+  }
+  function hErr(t) { $('hErr').textContent = t || ''; $('hErr').classList.toggle('hidden', !t); if (t) $('hErr').scrollIntoView({ block: 'nearest' }); }
+  $('hEdit').onclick = function () {
+    var r = S.ed.r;
+    S.ed.editing = true; S.ed.sid = uid(); S.ed.photos = { body: null, head: null };
+    $('heDate').value = isoOf(r.sdate); $('heDate').max = S.ctx.today;
+    seg('segHeSex', r.gender === '公' || r.gender === '母' ? r.gender : '');
+    seg('segHeFeed', r.feeding ? 'yes' : 'no');
+    $('heColor').value = r.color; $('heChip').value = r.chip;
+    $('heAbort').value = String(parseInt(String(r.abortion).replace(/\D/g, ''), 10) || 0);
+    $('heRemark').value = r.s_remark;
+    renderRecord();
+  };
+  $('hCancel').onclick = function () { S.ed.editing = false; renderRecord(); };
+  $('hClose').onclick = function () {
+    if (S.ed && S.ed.editing && !confirm('修改尚未儲存，確定要關閉嗎？')) return;
+    S.ed = null; $('hdlg').close();
+  };
+  $('hdlg').addEventListener('cancel', function (e) { e.preventDefault(); $('hClose').click(); });
+  $('heChip').oninput = function () { $('heChip').value = $('heChip').value.replace(/\D/g, ''); };
+  $('hSave').onclick = function () {
+    var r = S.ed.r, sex = segVal('segHeSex'), problems = [];
+    var fields = { gender: sex, color: $('heColor').value.trim(), remark: $('heRemark').value };
+    if (!sex) problems.push('性別');
+    if (!r.refund) {
+      fields.date = $('heDate').value; fields.chip = $('heChip').value;
+      fields.feeding = sex === '母' && segVal('segHeFeed') === 'yes';
+      fields.abortion = sex === '母' ? Math.max(0, parseInt($('heAbort').value, 10) || 0) : 0;
+      if (!fields.date) problems.push('手術日期');
+      else if (fields.date > S.ctx.today) problems.push('手術日期不能是未來');
+      if (!/^\d{15}$/.test(fields.chip)) problems.push('晶片編號（15 碼）');
+    } else if (!fields.remark.trim()) problems.push('退貨原因');
+    if (problems.length) return hErr('請確認：' + problems.join('、'));
+    var payload = { submission_id: S.ed.sid, cat_id: r.cat_id, fields: fields,
+      base: { sdate: r.sdate, chip: r.chip, gender: r.gender, color: r.color, feeding: r.feeding, abortion: r.abortion, s_remark: r.s_remark } };
+    if (S.ed.photos.body) payload.photo_body = { mime: S.ed.photos.body.mime, data: S.ed.photos.body.data };
+    if (S.ed.photos.head) payload.photo_head = { mime: S.ed.photos.head.mime, data: S.ed.photos.head.data };
+    var ed = S.ed;
+    $('hSave').disabled = true; $('hSave').textContent = '儲存中…';
+    gcall('updateSurgery', S.token, payload).then(function (res) {
+      $('hSave').disabled = false; $('hSave').textContent = '儲存';
+      if (!res.ok) return hErr(res.msg);
+      if (payload.photo_body) delete S.thumbs['body:' + r.cat_id];
+      if (payload.photo_head) delete S.thumbs['head:' + r.cat_id];
+      if (S.hist) S.hist = S.hist.map(function (x) { return x.cat_id === r.cat_id ? res.record : x; });
+      if (S.ed === ed) { ed.r = res.record; ed.editing = false; renderRecord(); }
+      toast(res.changed ? '已儲存 ' + res.changed + ' 項修改' : '沒有變更');
+      if (S.view === 'history') render();
+    }).catch(function (e) {
+      $('hSave').disabled = false; $('hSave').textContent = '儲存';
+      if (msgOf(e).indexOf('AUTH_REQUIRED') >= 0) return fail(e);
+      hErr('儲存失敗：' + msgOf(e));
     });
   };
 
